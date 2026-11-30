@@ -43,10 +43,13 @@ type SessionResponse = { authenticated: boolean };
 type BankOption = {
   value: string;
   label: string;
+  selectLabel: string;
   tag: string;
   regionKey: string;
   regionLabel: string;
   issuanceRegion: string;
+  province: string;
+  national: boolean;
 };
 
 type BankRegionOption = { value: string; label: string };
@@ -56,38 +59,38 @@ function buildBankOptions(cards: Card[]): BankOption[] {
   cards.forEach((card) => {
     const value = getIssuerValue(card);
     if (!value || options.has(value)) return;
-    const nationwide = card.bankTag === "state" || card.bankTag === "stock";
-    const regionKey = nationwide
-      ? "NATIONWIDE"
-      : `${card.region}:${card.province || ""}`;
-    const regionLabel = nationwide
-      ? "Nationwide"
-      : card.region === "CN"
-        ? card.province || "中国大陆"
-        : DEAL_REGION_LABELS[card.region] || card.region;
+    const national = card.bankTag === "state" || card.bankTag === "stock";
+    const province = card.province || "";
+    const label = card.bankNativeName || card.issuer || value;
+    const selectLabel =
+      card.region === "CN" && !national
+        ? `(${province || "其他"})${label}`
+        : label;
     options.set(value, {
       value,
-      label: card.bankNativeName || card.issuer || value,
+      label,
+      selectLabel,
       tag: card.bankTag || "",
-      regionKey,
-      regionLabel,
+      regionKey: card.region || "OTHER",
+      regionLabel: DEAL_REGION_LABELS[card.region] || card.region || "其他",
       issuanceRegion: card.region,
+      province,
+      national,
     });
   });
   return [...options.values()];
 }
 
 function bankRegionOptions(banks: BankOption[]): BankRegionOption[] {
-  const regions = new Map<string, string>([["NATIONWIDE", "Nationwide"]]);
+  const regions = new Map<string, string>();
   banks.forEach((bank) => {
-    if (bank.regionKey !== "NATIONWIDE")
-      regions.set(bank.regionKey, bank.regionLabel);
+    regions.set(bank.regionKey, bank.regionLabel);
   });
   return [...regions.entries()]
     .map(([value, label]) => ({ value, label }))
     .sort((a, b) => {
-      if (a.value === "NATIONWIDE") return -1;
-      if (b.value === "NATIONWIDE") return 1;
+      if (a.value === "CN") return -1;
+      if (b.value === "CN") return 1;
       return a.label.localeCompare(b.label, "zh-CN");
     });
 }
@@ -687,7 +690,7 @@ function DealEditor({
       : emptyDealInput("organization"),
   );
   const [localError, setLocalError] = useState("");
-  const [bankRegion, setBankRegion] = useState("NATIONWIDE");
+  const [bankRegion, setBankRegion] = useState("CN");
 
   useEffect(() => {
     if (form.type !== "bank" || !form.bank) return;
@@ -699,15 +702,26 @@ function DealEditor({
   const bankList = useMemo(() => {
     const entries = banks
       .filter((bank) => bank.regionKey === bankRegion)
-      .sort((a, b) => a.label.localeCompare(b.label, "zh-CN"));
+      .sort((a, b) => {
+        if (a.national !== b.national) return a.national ? -1 : 1;
+        if (a.national)
+          return a.label.localeCompare(b.label, "zh-CN");
+        return (
+          a.province.localeCompare(b.province, "zh-CN") ||
+          a.label.localeCompare(b.label, "zh-CN")
+        );
+      });
     if (form.bank && !entries.some((entry) => entry.value === form.bank)) {
       entries.unshift({
         value: form.bank,
         label: form.bankName || form.bank,
+        selectLabel: form.bankName || form.bank,
         tag: "",
         regionKey: bankRegion,
         regionLabel: "",
         issuanceRegion: form.cardIssuanceRegions[0] || "",
+        province: "",
+        national: false,
       });
     }
     return entries;
@@ -918,7 +932,7 @@ function DealEditor({
                     <option value="">请选择银行</option>
                     {bankList.map((bank) => (
                       <option key={bank.value} value={bank.value}>
-                        {bank.label}
+                        {bank.selectLabel}
                       </option>
                     ))}
                   </select>
