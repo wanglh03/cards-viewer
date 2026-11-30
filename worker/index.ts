@@ -172,7 +172,7 @@ function validateDealInput(value: unknown): DealInput | string {
   if (!title) return "请填写活动标题。";
 
   const registration =
-    input.registration === "required" ? "required" : "not_required";
+    input.registration === "not_required" ? "not_required" : "required";
 
   const deadline = asString(input.deadline, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return "请填写有效的截止日期。";
@@ -265,7 +265,7 @@ async function readDealStore(env: DealsEnv): Promise<DealStore> {
       ? data.deals.map((deal) => ({
           ...deal,
           registration:
-            deal.registration === "required" ? "required" : "not_required",
+            deal.registration === "not_required" ? "not_required" : "required",
           iconUrl: typeof deal.iconUrl === "string" ? deal.iconUrl : "",
           bankLogoUrl:
             typeof deal.bankLogoUrl === "string" ? deal.bankLogoUrl : "",

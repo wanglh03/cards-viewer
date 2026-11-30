@@ -122,7 +122,7 @@ export function emptyDealInput(type: DealType = "organization"): DealInput {
     type,
     title: "",
     description: "",
-    registration: "not_required",
+    registration: "required",
     deadline: "",
     cardIssuanceRegions: [],
     activityArea: "domestic",

@@ -160,7 +160,7 @@ function DealRegistrationBadge({ deal }: { deal: Deal }) {
       }`}
     >
       {DEAL_REGISTRATION_LABELS[deal.registration] ||
-        DEAL_REGISTRATION_LABELS.not_required}
+        DEAL_REGISTRATION_LABELS.required}
     </span>
   );
 }
@@ -833,7 +833,7 @@ function DealEditor({
           type: deal.type,
           title: deal.title,
           description: deal.description,
-          registration: deal.registration || "not_required",
+          registration: deal.registration || "required",
           deadline: deal.deadline,
           cardIssuanceRegions: deal.cardIssuanceRegions,
           activityArea: deal.activityArea,
