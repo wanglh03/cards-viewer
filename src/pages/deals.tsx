@@ -582,15 +582,15 @@ function DealCard({
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             {deal.type === "bank" && <DealOrganizationLogos deal={deal} />}
-            <span className="text-[11px] font-semibold text-muted">
+            <span className="text-[13px] font-semibold text-muted">
               <DealIssuer deal={deal} bankLogoUrl={bankLogoUrl} />
             </span>
             <span
-              className={`inline-flex items-center gap-1 text-[11px] ${
+              className={`inline-flex items-center gap-1 text-xs ${
                 expired ? "text-red-600 dark:text-red-300" : "text-muted"
               }`}
             >
-              <CalendarDays size={12} />
+              <CalendarDays size={13} />
               {deadlineText(deal)}
             </span>
           </div>
