@@ -12,7 +12,8 @@
       "/docs-data/*",
       "/s/*",
       "/export-logos/*",
-      "/api/*"
+      "/api/*",
+      "/deals/*"
     ]
   },
   "r2_buckets": [

@@ -283,6 +283,83 @@ async function writeDealStore(env: DealsEnv, store: DealStore) {
   });
 }
 
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+async function serveDealPage(
+  request: Request,
+  env: DealsEnv,
+  id: number,
+): Promise<Response> {
+  const indexRequest = new Request(new URL("/", request.url), {
+    method: "GET",
+    headers: request.headers,
+  });
+  const assetResponse = await env.ASSETS.fetch(indexRequest);
+  if (!assetResponse.ok) return assetResponse;
+
+  try {
+    const store = await readDealStore(env);
+    const deal = store.deals.find((item) => item.id === id);
+    if (!deal) return assetResponse;
+
+    let html = await assetResponse.text();
+    const title = `${deal.title} · 卡面图鉴`;
+    const description =
+      deal.description.replace(/\s+/g, " ").trim().slice(0, 180) ||
+      "卡片活动详情";
+    const pageUrl = new URL(`/deals/${deal.id}`, request.url).toString();
+    const image = deal.iconUrl || "";
+
+    html = html.replace(
+      /<title>.*?<\/title>/i,
+      `<title>${escapeHtml(title)}</title>`,
+    );
+    html = html.replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="description" content="${escapeHtml(description)}" />`,
+    );
+
+    const meta = [
+      `<meta property="og:type" content="article" />`,
+      `<meta property="og:title" content="${escapeHtml(title)}" />`,
+      `<meta property="og:description" content="${escapeHtml(description)}" />`,
+      `<meta property="og:url" content="${escapeHtml(pageUrl)}" />`,
+      image
+        ? `<meta property="og:image" content="${escapeHtml(image)}" />`
+        : "",
+      `<meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}" />`,
+      `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
+      `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
+      image
+        ? `<meta name="twitter:image" content="${escapeHtml(image)}" />`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    html = html.replace("</head>", `${meta}\n</head>`);
+
+    const headers = new Headers(assetResponse.headers);
+    headers.set("content-type", "text/html; charset=utf-8");
+    headers.set("cache-control", "public, max-age=60");
+    headers.delete("content-encoding");
+    headers.delete("content-length");
+    headers.delete("etag");
+    return new Response(request.method === "HEAD" ? null : html, {
+      status: 200,
+      headers,
+    });
+  } catch {
+    return assetResponse;
+  }
+}
+
 function sortDeals(deals: Deal[]) {
   return [...deals].sort(
     (a, b) => a.deadline.localeCompare(b.deadline) || a.id - b.id,
@@ -409,6 +486,17 @@ export default {
     const dealsMatch = url.pathname.match(/^\/api\/deals(?:\/([^/]+))?\/?$/);
     if (dealsMatch) {
       return handleDealsApi(request, env as DealsEnv, dealsMatch[1]);
+    }
+    const dealPageMatch = url.pathname.match(/^\/deals\/(\d+)\/?$/);
+    if (
+      dealPageMatch &&
+      (request.method === "GET" || request.method === "HEAD")
+    ) {
+      return serveDealPage(
+        request,
+        env as DealsEnv,
+        Number(dealPageMatch[1]),
+      );
     }
     const shortLinkMatch = url.pathname.match(/^\/s\/([^/]+)\/?$/);
 

@@ -390,7 +390,7 @@ export function DealsPage({ path }: { path: string }) {
   };
 
   return (
-    <Shell title="卡片活动">
+    <Shell title={selectedDeal?.title || "卡片活动"}>
       {detailId ? (
         selectedDeal ? (
           <DealDetail
