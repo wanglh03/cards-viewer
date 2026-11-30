@@ -1017,7 +1017,7 @@ function DealEditor({
       aria-label={deal ? "编辑活动" : "新增活动"}
     >
       <form
-        className="modal-panel max-h-[94dvh] w-full max-w-4xl overflow-y-auto rounded-t-2xl border border-line bg-surface p-5 shadow-panel sm:rounded-2xl sm:p-6"
+        className="modal-panel max-h-[94dvh] w-full max-w-4xl overflow-y-auto rounded-t-2xl border border-line bg-surface p-4 shadow-panel sm:rounded-2xl sm:p-5"
         onClick={(event) => event.stopPropagation()}
         onSubmit={submit}
       >
@@ -1038,8 +1038,8 @@ function DealEditor({
           </button>
         </div>
 
-        <div className="mt-5 grid gap-5 sm:grid-cols-2">
-          <section className="grid content-start gap-4">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <section className="grid content-start gap-3">
             <div>
               <span className="text-sm font-semibold">活动类型</span>
               <SegmentedControl<DealType>
@@ -1145,16 +1145,6 @@ function DealEditor({
               </div>
             )}
 
-            <label className="block text-sm font-semibold">
-              活动跳转地址
-              <input
-                className="control mt-1.5"
-                value={form.url}
-                onChange={(event) => update("url", event.target.value)}
-                placeholder="https://… 或 /docs/…"
-              />
-            </label>
-
             <div className="text-sm font-semibold">
               活动 Banner 图片 URL
               <input
@@ -1176,9 +1166,19 @@ function DealEditor({
                 </div>
               )}
               <p className="mt-1 text-xs font-normal text-muted">
-                外站横版图片地址，建议比例 3:1。
+                外站横版图片地址，建议比例 5:2。
               </p>
             </div>
+
+            <label className="block text-sm font-semibold">
+              活动跳转地址
+              <input
+                className="control mt-1.5"
+                value={form.url}
+                onChange={(event) => update("url", event.target.value)}
+                placeholder="https://… 或 /docs/…"
+              />
+            </label>
 
             <label className="block text-sm font-semibold">
               活动描述
@@ -1192,7 +1192,7 @@ function DealEditor({
             </label>
           </section>
 
-          <section className="grid content-start gap-4">
+          <section className="grid content-start gap-3">
             {form.type === "bank" && (
               <div>
                 <span className="text-sm font-semibold">指定卡组织</span>
@@ -1290,7 +1290,7 @@ function DealEditor({
           </p>
         )}
 
-        <div className="mt-5 flex items-center justify-end gap-2">
+        <div className="mt-4 flex items-center justify-end gap-2">
           {deal && onDelete && (
             <button
               type="button"
