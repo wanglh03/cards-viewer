@@ -6,6 +6,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Share2,
   Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -13,7 +14,7 @@ import type { FormEvent } from "react";
 import { PageHeading, Shell } from "../components/Shell";
 import { SmartImage } from "../components/SmartImage";
 import { Empty, Loading, SegmentedControl } from "../components/ui";
-import { getIssuerValue } from "../lib/data";
+import { getIssuerValue, organizationLogo } from "../lib/data";
 import { useCards } from "../lib/hooks";
 import type { Card } from "../lib/types";
 import {
@@ -50,6 +51,7 @@ type BankOption = {
   regionLabel: string;
   issuanceRegion: string;
   province: string;
+  logoUrl: string;
 };
 
 type BankRegionOption = { value: string; label: string };
@@ -84,6 +86,7 @@ function buildBankOptions(cards: Card[]): BankOption[] {
       regionLabel: DEAL_REGION_LABELS[card.region] || card.region || "其他",
       issuanceRegion: card.region,
       province,
+      logoUrl: card.bankLogoUrl || "",
     });
   });
   return [...options.values()];
@@ -142,6 +145,83 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 function organizationText(deal: Deal) {
   if (deal.type === "bank") return deal.bankName || deal.bank || "银行活动";
   return deal.organizations.join("、") || "卡组织活动";
+}
+
+function DealIssuer({ deal }: { deal: Deal }) {
+  if (deal.type === "bank") {
+    return (
+      <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          {deal.bankLogoUrl && (
+            <SmartImage
+              src={deal.bankLogoUrl}
+              alt=""
+              className="size-5 shrink-0"
+              imgClassName="size-full object-contain"
+              spinnerSize={10}
+            />
+          )}
+          <span>{deal.bankName || deal.bank}</span>
+        </span>
+        {deal.organizations.length > 0 && (
+          <span className="inline-flex items-center gap-1">
+            {deal.organizations.map((organization) =>
+              organizationLogo(organization) ? (
+                <SmartImage
+                  key={organization}
+                  src={organizationLogo(organization)}
+                  alt=""
+                  className="size-4 shrink-0"
+                  imgClassName="size-full object-contain"
+                  spinnerSize={8}
+                />
+              ) : null,
+            )}
+          </span>
+        )}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      {deal.organizations.map((organization) => (
+        <span
+          key={organization}
+          className="inline-flex items-center gap-1.5"
+        >
+          {organizationLogo(organization) && (
+            <SmartImage
+              src={organizationLogo(organization)}
+              alt=""
+              className="size-4 shrink-0"
+              imgClassName="size-full object-contain"
+              spinnerSize={8}
+            />
+          )}
+          <span>{organization}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+async function shareDeal(deal: Deal) {
+  const url = `${location.origin}/deals/${deal.id}`;
+  const data = { title: deal.title, text: deal.title, url };
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share(data);
+      return;
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    window.alert("活动链接已复制。");
+  } catch {
+    window.prompt("复制活动链接", url);
+  }
 }
 
 function cardTypeText(deal: Deal) {
@@ -273,6 +353,8 @@ export function DealsPage({ path }: { path: string }) {
         method: "DELETE",
       });
       setDeals((current) => current.filter((item) => item.id !== deal.id));
+      setEditorOpen(false);
+      setEditingDeal(null);
       if (detailId === deal.id) {
         history.pushState(null, "", "/deals");
         window.dispatchEvent(new PopStateEvent("popstate"));
@@ -290,7 +372,6 @@ export function DealsPage({ path }: { path: string }) {
             deal={selectedDeal}
             authenticated={authenticated}
             onEdit={() => openEditEditor(selectedDeal)}
-            onDelete={() => deleteDeal(selectedDeal)}
           />
         ) : loading ? (
           <Loading label="正在加载活动" />
@@ -371,14 +452,13 @@ export function DealsPage({ path }: { path: string }) {
           ) : loadError ? (
             <Empty text={loadError} />
           ) : filteredDeals.length ? (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               {filteredDeals.map((deal) => (
                 <DealCard
                   key={deal.id}
                   deal={deal}
                   authenticated={authenticated}
                   onEdit={() => openEditEditor(deal)}
-                  onDelete={() => deleteDeal(deal)}
                 />
               ))}
             </div>
@@ -397,6 +477,7 @@ export function DealsPage({ path }: { path: string }) {
           banks={bankOptions}
           saving={saving}
           error={formError}
+          onDelete={editingDeal ? () => deleteDeal(editingDeal) : undefined}
           onCancel={() => {
             setEditorOpen(false);
             setEditingDeal(null);
@@ -412,12 +493,10 @@ function DealCard({
   deal,
   authenticated,
   onEdit,
-  onDelete,
 }: {
   deal: Deal;
   authenticated: boolean;
   onEdit: () => void;
-  onDelete: () => void;
 }) {
   const expired = isPastDeadline(deal.deadline);
   return (
@@ -459,7 +538,7 @@ function DealCard({
                 {DEAL_TYPE_LABELS[deal.type]}
               </span>
               <span className="text-xs font-semibold text-muted">
-                {organizationText(deal)}
+                <DealIssuer deal={deal} />
               </span>
               <span
                 className={`inline-flex items-center gap-1 text-xs ${
@@ -472,60 +551,55 @@ function DealCard({
             </div>
             <h2 className="text-lg font-bold text-ink">{deal.title}</h2>
           </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {deal.url && (
-            <a
-              className="icon-button"
-              href={deal.url}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="打开活动页面"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <ExternalLink size={17} />
-            </a>
-          )}
-          {authenticated && (
-            <>
-              <button
-                type="button"
-                className="icon-button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onEdit();
-                }}
-                aria-label="编辑活动"
-              >
-                <Pencil size={16} />
-              </button>
-              <button
-                type="button"
-                className="icon-button text-red-600 hover:bg-red-500/10 dark:text-red-300"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onDelete();
-                }}
-                aria-label="删除活动"
-              >
-                <Trash2 size={16} />
-              </button>
-            </>
-          )}
         </div>
-      </div>
       <div className="relative z-10 mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
         <span className="inline-flex items-center gap-1.5">
           <MapPin size={14} />
           {activityRegionText(deal)}
         </span>
-        <span>适用发卡地：{regionLabels(deal.cardIssuanceRegions)}</span>
+        {deal.type !== "bank" && (
+          <span>适用发卡地：{regionLabels(deal.cardIssuanceRegions)}</span>
+        )}
         <span>卡类别：{cardTypeText(deal)}</span>
       </div>
-      {deal.description && (
-        <p className="relative z-10 mt-2 line-clamp-2 text-sm text-muted">
-          {deal.description}
-        </p>
-      )}
+      <div className="relative z-10 mt-4 flex items-center justify-end gap-1">
+        <button
+          type="button"
+          className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-accent/10 hover:text-accent-ink"
+          onClick={(event) => {
+            event.stopPropagation();
+            void shareDeal(deal);
+          }}
+          aria-label="分享活动"
+        >
+          <Share2 size={15} />
+        </button>
+        {deal.url && (
+          <a
+            className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-accent/10 hover:text-accent-ink"
+            href={deal.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="打开活动页面"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <ExternalLink size={15} />
+          </a>
+        )}
+        {authenticated && (
+          <button
+            type="button"
+            className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-accent/10 hover:text-accent-ink"
+            onClick={(event) => {
+              event.stopPropagation();
+              onEdit();
+            }}
+            aria-label="编辑活动"
+          >
+            <Pencil size={15} />
+          </button>
+        )}
+      </div>
     </article>
   );
 }
@@ -534,12 +608,10 @@ function DealDetail({
   deal,
   authenticated,
   onEdit,
-  onDelete,
 }: {
   deal: Deal;
   authenticated: boolean;
   onEdit: () => void;
-  onDelete: () => void;
 }) {
   const expired = isPastDeadline(deal.deadline);
   return (
@@ -549,22 +621,26 @@ function DealDetail({
           <ArrowLeft size={16} />
           返回活动列表
         </a>
-        {authenticated && (
-          <div className="flex gap-2">
-            <button type="button" className="quiet-button" onClick={onEdit}>
-              <Pencil size={15} />
-              编辑
-            </button>
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            className="quiet-button min-h-9 px-2.5 text-xs"
+            onClick={() => void shareDeal(deal)}
+          >
+            <Share2 size={14} />
+            分享
+          </button>
+          {authenticated && (
             <button
               type="button"
-              className="quiet-button text-red-600 dark:text-red-300"
-              onClick={onDelete}
+              className="quiet-button min-h-9 px-2.5 text-xs"
+              onClick={onEdit}
             >
-              <Trash2 size={15} />
-              删除
+              <Pencil size={14} />
+              修改
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       <article className="panel p-6 sm:p-8">
         {deal.iconUrl && (
@@ -585,7 +661,7 @@ function DealDetail({
                 {DEAL_TYPE_LABELS[deal.type]}
               </span>
               <span className="text-sm font-semibold text-muted">
-                {organizationText(deal)}
+                <DealIssuer deal={deal} />
               </span>
               <span
                 className={`inline-flex items-center gap-1 text-sm ${
@@ -613,10 +689,12 @@ function DealDetail({
               deal.type === "bank" ? deal.bankName : organizationText(deal)
             }
           />
-          <Info
-            label="适用发行地区"
-            value={regionLabels(deal.cardIssuanceRegions)}
-          />
+          {deal.type === "organization" && (
+            <Info
+              label="适用发行地区"
+              value={regionLabels(deal.cardIssuanceRegions)}
+            />
+          )}
           <Info label="活动地区" value={activityRegionText(deal)} />
           <Info label="卡类别" value={cardTypeText(deal)} />
           <Info label="截止日期" value={formatDate(deal.deadline)} />
@@ -696,6 +774,7 @@ function DealEditor({
   saving,
   error,
   onCancel,
+  onDelete,
   onSubmit,
 }: {
   deal: Deal | null;
@@ -703,6 +782,7 @@ function DealEditor({
   saving: boolean;
   error: string;
   onCancel: () => void;
+  onDelete?: () => void;
   onSubmit: (input: DealInput) => void;
 }) {
   const [form, setForm] = useState<DealInput>(() =>
@@ -719,6 +799,7 @@ function DealEditor({
           iconUrl: deal.iconUrl || "",
           bank: deal.bank,
           bankName: deal.bankName,
+          bankLogoUrl: deal.bankLogoUrl || "",
           organizations: deal.organizations,
           cardTypes: deal.cardTypes,
         }
@@ -758,10 +839,11 @@ function DealEditor({
         regionLabel: "",
         issuanceRegion: form.cardIssuanceRegions[0] || "",
         province: "",
+        logoUrl: form.bankLogoUrl,
       });
     }
     return entries;
-  }, [banks, bankRegion, form.bank, form.bankName, form.cardIssuanceRegions]);
+  }, [banks, bankRegion, form.bank, form.bankName, form.bankLogoUrl, form.cardIssuanceRegions]);
 
   const update = <K extends keyof DealInput>(key: K, value: DealInput[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -776,6 +858,7 @@ function DealEditor({
           cardIssuanceRegions: match
             ? [match.issuanceRegion]
             : current.cardIssuanceRegions,
+          bankLogoUrl: match?.logoUrl || current.bankLogoUrl,
         };
       }
       return {
@@ -783,6 +866,7 @@ function DealEditor({
         type,
         bank: "",
         bankName: "",
+        bankLogoUrl: "",
       };
     });
   };
@@ -806,6 +890,7 @@ function DealEditor({
       ...current,
       bank: value,
       bankName: selected?.label || "",
+      bankLogoUrl: selected?.logoUrl || "",
       cardIssuanceRegions: selected ? [selected.issuanceRegion] : [],
     }));
   };
@@ -1118,7 +1203,17 @@ function DealEditor({
           </p>
         )}
 
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-5 flex items-center justify-end gap-2">
+          {deal && onDelete && (
+            <button
+              type="button"
+              className="quiet-button mr-auto text-red-600 dark:text-red-300"
+              onClick={onDelete}
+            >
+              <Trash2 size={15} />
+              删除活动
+            </button>
+          )}
           <button type="button" className="quiet-button" onClick={onCancel}>
             取消
           </button>

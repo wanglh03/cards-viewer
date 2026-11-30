@@ -198,6 +198,9 @@ function validateDealInput(value: unknown): DealInput | string {
   const bank = type === "bank" ? asString(input.bank, 160) : "";
   const bankName = type === "bank" ? asString(input.bankName, 120) : "";
   if (type === "bank" && (!bank || !bankName)) return "银行活动需要选择银行。";
+  const bankLogoUrl = type === "bank" ? asString(input.bankLogoUrl, 2000) : "";
+  if (bankLogoUrl && !/^https?:\/\//i.test(bankLogoUrl))
+    return "银行 logo 地址不正确。";
 
   const url = asString(input.url, 2000);
   if (url && !/^https?:\/\//i.test(url) && !url.startsWith("/"))
@@ -219,6 +222,7 @@ function validateDealInput(value: unknown): DealInput | string {
     cardTypes,
     bank,
     bankName,
+    bankLogoUrl,
     url,
     iconUrl,
   };
@@ -233,6 +237,8 @@ async function readDealStore(env: DealsEnv): Promise<DealStore> {
       ? data.deals.map((deal) => ({
           ...deal,
           iconUrl: typeof deal.iconUrl === "string" ? deal.iconUrl : "",
+          bankLogoUrl:
+            typeof deal.bankLogoUrl === "string" ? deal.bankLogoUrl : "",
         }))
       : [];
     return {

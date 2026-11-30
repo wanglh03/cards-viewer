@@ -14,6 +14,7 @@ export type Deal = {
   iconUrl: string;
   bank: string;
   bankName: string;
+  bankLogoUrl: string;
   organizations: string[];
   cardTypes: string[];
   createdAt: string;
@@ -122,6 +123,7 @@ export function emptyDealInput(type: DealType = "organization"): DealInput {
     iconUrl: "",
     bank: "",
     bankName: "",
+    bankLogoUrl: "",
     organizations: [],
     cardTypes: [],
   };
