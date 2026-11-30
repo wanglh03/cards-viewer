@@ -147,6 +147,26 @@ function organizationText(deal: Deal) {
   return deal.organizations.join("、") || "卡组织活动";
 }
 
+function DealOrganizationLogos({ deal }: { deal: Deal }) {
+  if (!deal.organizations.length) return null;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      {deal.organizations.map((organization) =>
+        organizationLogo(organization) ? (
+          <SmartImage
+            key={organization}
+            src={organizationLogo(organization)}
+            alt=""
+            className="size-4 shrink-0"
+            imgClassName="size-full object-contain"
+            spinnerSize={8}
+          />
+        ) : null,
+      )}
+    </span>
+  );
+}
+
 function DealIssuer({
   deal,
   bankLogoUrl,
@@ -157,35 +177,17 @@ function DealIssuer({
   if (deal.type === "bank") {
     const logoSrc = deal.bankLogoUrl || bankLogoUrl || "";
     return (
-      <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
-        {deal.organizations.length > 0 && (
-          <span className="inline-flex items-center gap-1">
-            {deal.organizations.map((organization) =>
-              organizationLogo(organization) ? (
-                <SmartImage
-                  key={organization}
-                  src={organizationLogo(organization)}
-                  alt=""
-                  className="size-4 shrink-0"
-                  imgClassName="size-full object-contain"
-                  spinnerSize={8}
-                />
-              ) : null,
-            )}
-          </span>
+      <span className="inline-flex min-w-0 items-center gap-1.5">
+        {logoSrc && (
+          <SmartImage
+            src={logoSrc}
+            alt=""
+            className="size-5 shrink-0"
+            imgClassName="size-full object-contain"
+            spinnerSize={10}
+          />
         )}
-        <span className="inline-flex min-w-0 items-center gap-1.5">
-          {logoSrc && (
-            <SmartImage
-              src={logoSrc}
-              alt=""
-              className="size-5 shrink-0"
-              imgClassName="size-full object-contain"
-              spinnerSize={10}
-            />
-          )}
-          <span>{deal.bankName || deal.bank}</span>
-        </span>
+        <span>{deal.bankName || deal.bank}</span>
       </span>
     );
   }
@@ -559,6 +561,7 @@ function DealCard({
             <span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent-ink">
               {DEAL_TYPE_LABELS[deal.type]}
             </span>
+            {deal.type === "bank" && <DealOrganizationLogos deal={deal} />}
             <span className="text-xs font-semibold text-muted">
               <DealIssuer deal={deal} bankLogoUrl={bankLogoUrl} />
             </span>
@@ -684,6 +687,7 @@ function DealDetail({
               <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-bold text-accent-ink">
                 {DEAL_TYPE_LABELS[deal.type]}
               </span>
+              {deal.type === "bank" && <DealOrganizationLogos deal={deal} />}
               <span className="text-sm font-semibold text-muted">
                 <DealIssuer deal={deal} bankLogoUrl={bankLogoUrl} />
               </span>
