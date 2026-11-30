@@ -1061,8 +1061,8 @@ function DealEditor({
                 value={form.registration}
                 onChange={(value) => update("registration", value)}
                 options={[
-                  { value: "not_required", label: "无需登记" },
                   { value: "required", label: "需登记" },
+                  { value: "not_required", label: "无需登记" },
                 ]}
                 className="mt-2 w-full"
               />
