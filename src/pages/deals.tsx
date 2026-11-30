@@ -12,8 +12,9 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { PageHeading, Shell } from "../components/Shell";
 import { Empty, Loading, SegmentedControl } from "../components/ui";
-import { getIssuerOptions } from "../lib/data";
+import { getIssuerValue } from "../lib/data";
 import { useCards } from "../lib/hooks";
+import type { Card } from "../lib/types";
 import {
   ACTIVITY_AREA_LABELS,
   DEAL_CARD_TYPES,
@@ -38,7 +39,58 @@ const ALL = "all";
 type DealsResponse = { deals: Deal[] };
 type DealResponse = { deal: Deal };
 type SessionResponse = { authenticated: boolean };
-type IssuerOptionMap = Map<string, string>;
+
+type BankOption = {
+  value: string;
+  label: string;
+  tag: string;
+  regionKey: string;
+  regionLabel: string;
+  issuanceRegion: string;
+};
+
+type BankRegionOption = { value: string; label: string };
+
+function buildBankOptions(cards: Card[]): BankOption[] {
+  const options = new Map<string, BankOption>();
+  cards.forEach((card) => {
+    const value = getIssuerValue(card);
+    if (!value || options.has(value)) return;
+    const nationwide = card.bankTag === "state" || card.bankTag === "stock";
+    const regionKey = nationwide
+      ? "NATIONWIDE"
+      : `${card.region}:${card.province || ""}`;
+    const regionLabel = nationwide
+      ? "Nationwide"
+      : card.region === "CN"
+        ? card.province || "中国大陆"
+        : DEAL_REGION_LABELS[card.region] || card.region;
+    options.set(value, {
+      value,
+      label: card.bankNativeName || card.issuer || value,
+      tag: card.bankTag || "",
+      regionKey,
+      regionLabel,
+      issuanceRegion: card.region,
+    });
+  });
+  return [...options.values()];
+}
+
+function bankRegionOptions(banks: BankOption[]): BankRegionOption[] {
+  const regions = new Map<string, string>([["NATIONWIDE", "Nationwide"]]);
+  banks.forEach((bank) => {
+    if (bank.regionKey !== "NATIONWIDE")
+      regions.set(bank.regionKey, bank.regionLabel);
+  });
+  return [...regions.entries()]
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => {
+      if (a.value === "NATIONWIDE") return -1;
+      if (b.value === "NATIONWIDE") return 1;
+      return a.label.localeCompare(b.label, "zh-CN");
+    });
+}
 
 function formatDate(value: string) {
   if (!value) return "";
@@ -116,13 +168,7 @@ export function DealsPage({ path }: { path: string }) {
   const [query, setQuery] = useState("");
 
   const { cards } = useCards("gallery", authenticated);
-  const bankOptions = useMemo(() => {
-    const map: IssuerOptionMap = new Map();
-    getIssuerOptions(cards).forEach((option) => {
-      map.set(option.value, option.label);
-    });
-    return map;
-  }, [cards]);
+  const bankOptions = useMemo(() => buildBankOptions(cards), [cards]);
 
   const loadDeals = async () => {
     setLoadError("");
@@ -150,10 +196,7 @@ export function DealsPage({ path }: { path: string }) {
   const filteredDeals = useMemo(() => {
     const keyword = query.trim().toLocaleLowerCase("zh-CN");
     return deals.filter((deal) => {
-      if (
-        organization !== ALL &&
-        !deal.organizations.includes(organization)
-      )
+      if (organization !== ALL && !deal.organizations.includes(organization))
         return false;
       if (!keyword) return true;
       return [
@@ -190,9 +233,7 @@ export function DealsPage({ path }: { path: string }) {
     setSaving(true);
     setFormError("");
     try {
-      const url = editingDeal
-        ? `${DEALS_API}/${editingDeal.id}`
-        : DEALS_API;
+      const url = editingDeal ? `${DEALS_API}/${editingDeal.id}` : DEALS_API;
       const data = await fetchJson<DealResponse>(url, {
         method: editingDeal ? "PUT" : "POST",
         body: JSON.stringify(input),
@@ -332,11 +373,7 @@ export function DealsPage({ path }: { path: string }) {
             </div>
           ) : (
             <Empty
-              text={
-                deals.length
-                  ? "没有符合筛选条件的活动。"
-                  : "暂无活动。"
-              }
+              text={deals.length ? "没有符合筛选条件的活动。" : "暂无活动。"}
             />
           )}
         </>
@@ -533,12 +570,23 @@ function DealDetail({
           </p>
         )}
         <dl className="mt-6 grid gap-3 border-t border-line pt-5 text-sm sm:grid-cols-2">
-          <Info label="发行方" value={deal.type === "bank" ? deal.bankName : organizationText(deal)} />
-          <Info label="适用发行地区" value={regionLabels(deal.cardIssuanceRegions)} />
+          <Info
+            label="发行方"
+            value={
+              deal.type === "bank" ? deal.bankName : organizationText(deal)
+            }
+          />
+          <Info
+            label="适用发行地区"
+            value={regionLabels(deal.cardIssuanceRegions)}
+          />
           <Info label="活动地区" value={activityRegionText(deal)} />
           <Info label="卡类别" value={cardTypeText(deal)} />
           <Info label="截止日期" value={formatDate(deal.deadline)} />
-          <Info label="卡组织" value={deal.organizations.join("、") || "不限"} />
+          <Info
+            label="卡组织"
+            value={deal.organizations.join("、") || "不限"}
+          />
         </dl>
         {deal.url && (
           <a
@@ -614,7 +662,7 @@ function DealEditor({
   onSubmit,
 }: {
   deal: Deal | null;
-  banks: IssuerOptionMap;
+  banks: BankOption[];
   saving: boolean;
   error: string;
   onCancel: () => void;
@@ -639,30 +687,76 @@ function DealEditor({
       : emptyDealInput("organization"),
   );
   const [localError, setLocalError] = useState("");
+  const [bankRegion, setBankRegion] = useState("NATIONWIDE");
 
+  useEffect(() => {
+    if (form.type !== "bank" || !form.bank) return;
+    const match = banks.find((bank) => bank.value === form.bank);
+    if (match) setBankRegion(match.regionKey);
+  }, [banks, form.type, form.bank]);
+
+  const regions = useMemo(() => bankRegionOptions(banks), [banks]);
   const bankList = useMemo(() => {
-    const entries = [...banks.entries()].sort((a, b) =>
-      a[1].localeCompare(b[1], "zh-CN"),
-    );
-    if (form.bank && form.bankName && !banks.has(form.bank)) {
-      entries.unshift([form.bank, form.bankName]);
+    const entries = banks
+      .filter((bank) => bank.regionKey === bankRegion)
+      .sort((a, b) => a.label.localeCompare(b.label, "zh-CN"));
+    if (form.bank && !entries.some((entry) => entry.value === form.bank)) {
+      entries.unshift({
+        value: form.bank,
+        label: form.bankName || form.bank,
+        tag: "",
+        regionKey: bankRegion,
+        regionLabel: "",
+        issuanceRegion: form.cardIssuanceRegions[0] || "",
+      });
     }
     return entries;
-  }, [banks, form.bank, form.bankName]);
+  }, [banks, bankRegion, form.bank, form.bankName, form.cardIssuanceRegions]);
 
   const update = <K extends keyof DealInput>(key: K, value: DealInput[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
 
   const changeType = (type: DealType) => {
+    setForm((current) => {
+      if (type === "bank") {
+        const match = banks.find((bank) => bank.value === current.bank);
+        return {
+          ...current,
+          type,
+          cardIssuanceRegions: match
+            ? [match.issuanceRegion]
+            : current.cardIssuanceRegions,
+        };
+      }
+      return {
+        ...current,
+        type,
+        bank: "",
+        bankName: "",
+      };
+    });
+  };
+
+  const changeBankRegion = (region: string) => {
+    setBankRegion(region);
+    const selected = banks.find((bank) => bank.value === form.bank);
+    if (selected && selected.regionKey !== region) {
+      setForm((current) => ({
+        ...current,
+        bank: "",
+        bankName: "",
+        cardIssuanceRegions: [],
+      }));
+    }
+  };
+
+  const selectBank = (value: string) => {
+    const selected = banks.find((bank) => bank.value === value);
     setForm((current) => ({
       ...current,
-      type,
-      bank: type === "bank" ? current.bank : "",
-      bankName: type === "bank" ? current.bankName : "",
-      organizations:
-        type === "organization"
-          ? current.organizations.slice(0, 1)
-          : current.organizations,
+      bank: value,
+      bankName: selected?.label || "",
+      cardIssuanceRegions: selected ? [selected.issuanceRegion] : [],
     }));
   };
 
@@ -680,8 +774,8 @@ function DealEditor({
     const title = form.title.trim();
     if (!title) return setLocalError("请填写活动标题。");
     if (!form.deadline) return setLocalError("请选择截止日期。");
-    if (form.type === "organization" && form.organizations.length !== 1)
-      return setLocalError("请选择一个卡组织。");
+    if (form.type === "organization" && form.organizations.length < 1)
+      return setLocalError("请至少选择一个卡组织。");
     if (form.type === "bank" && (!form.bank || !form.bankName))
       return setLocalError("请选择银行。");
     if (form.activityArea === "specific" && !form.activityRegions.length)
@@ -693,11 +787,19 @@ function DealEditor({
     )
       return setLocalError("跳转地址需要是 http(s) 链接或站内路径。");
     setLocalError("");
+    const selectedBank =
+      form.type === "bank"
+        ? banks.find((bank) => bank.value === form.bank)
+        : undefined;
     onSubmit({
       ...form,
       title,
       description: form.description.trim(),
       url: form.url.trim(),
+      cardIssuanceRegions:
+        form.type === "bank" && selectedBank
+          ? [selectedBank.issuanceRegion]
+          : form.cardIssuanceRegions,
       activityRegions:
         form.activityArea === "specific" ? form.activityRegions : [],
     });
@@ -721,9 +823,7 @@ function DealEditor({
             <h2 className="text-xl font-bold text-ink">
               {deal ? "编辑活动" : "新增活动"}
             </h2>
-            <p className="mt-1 text-sm text-muted">
-              活动会保存到独立的 R2 存储，并按截止日期展示。
-            </p>
+            <p className="mt-1 text-sm text-muted">活动按截止日期展示。</p>
           </div>
           <button
             type="button"
@@ -773,45 +873,57 @@ function DealEditor({
             </label>
 
             {form.type === "organization" ? (
-              <label className="block text-sm font-semibold">
-                卡组织
-                <select
-                  className="control mt-1.5"
-                  value={form.organizations[0] || ""}
-                  onChange={(event) =>
-                    update(
-                      "organizations",
-                      event.target.value ? [event.target.value] : [],
-                    )
-                  }
-                >
-                  <option value="">请选择卡组织</option>
+              <div>
+                <span className="text-sm font-semibold">卡组织</span>
+                <p className="mt-0.5 text-xs text-muted">可同时选择多个卡组织</p>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm">
                   {DEAL_ORGANIZATIONS.map((item) => (
-                    <option key={item} value={item}>
+                    <label
+                      key={item}
+                      className="flex cursor-pointer items-center gap-1.5"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={form.organizations.includes(item)}
+                        onChange={() => toggleIn("organizations", item)}
+                      />
                       {item}
-                    </option>
+                    </label>
                   ))}
-                </select>
-              </label>
+                </div>
+              </div>
             ) : (
-              <label className="block text-sm font-semibold">
-                银行
-                <select
-                  className="control mt-1.5"
-                  value={form.bank}
-                  onChange={(event) => {
-                    update("bank", event.target.value);
-                    update("bankName", banks.get(event.target.value) || "");
-                  }}
-                >
-                  <option value="">请选择银行</option>
-                  {bankList.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="grid gap-3">
+                <label className="block text-sm font-semibold">
+                  银行地区
+                  <select
+                    className="control mt-1.5"
+                    value={bankRegion}
+                    onChange={(event) => changeBankRegion(event.target.value)}
+                  >
+                    {regions.map((region) => (
+                      <option key={region.value} value={region.value}>
+                        {region.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-sm font-semibold">
+                  银行
+                  <select
+                    className="control mt-1.5"
+                    value={form.bank}
+                    onChange={(event) => selectBank(event.target.value)}
+                  >
+                    <option value="">请选择银行</option>
+                    {bankList.map((bank) => (
+                      <option key={bank.value} value={bank.value}>
+                        {bank.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             )}
 
             <label className="block text-sm font-semibold">
@@ -879,17 +991,19 @@ function DealEditor({
               </div>
             </div>
 
-            <div>
-              <span className="text-sm font-semibold">适用卡的发行地区</span>
-              <p className="mt-0.5 text-xs text-muted">不选表示全部地区</p>
-              <div className="mt-2">
-                <RegionChecks
-                  values={form.cardIssuanceRegions}
-                  onChange={(values) => update("cardIssuanceRegions", values)}
-                  maxHeight="max-h-40"
-                />
+            {form.type === "organization" && (
+              <div>
+                <span className="text-sm font-semibold">适用卡的发行地区</span>
+                <p className="mt-0.5 text-xs text-muted">不选表示全部地区</p>
+                <div className="mt-2">
+                  <RegionChecks
+                    values={form.cardIssuanceRegions}
+                    onChange={(values) => update("cardIssuanceRegions", values)}
+                    maxHeight="max-h-40"
+                  />
+                </div>
               </div>
-            </div>
+            )}
 
             <div>
               <span className="text-sm font-semibold">活动地区</span>
@@ -935,4 +1049,3 @@ function DealEditor({
     </div>
   );
 }
-

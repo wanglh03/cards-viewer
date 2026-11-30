@@ -181,8 +181,8 @@ function validateDealInput(value: unknown): DealInput | string {
     new Set<string>(DEAL_ORGANIZATIONS),
     10,
   );
-  if (type === "organization" && organizations.length !== 1)
-    return "卡组织活动需要选择一个卡组织。";
+  if (type === "organization" && organizations.length < 1)
+    return "卡组织活动至少需要选择一个卡组织。";
 
   const cardTypes = stringArray(
     input.cardTypes,
