@@ -192,10 +192,7 @@ function DealIssuer({
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       {deal.organizations.map((organization) => (
-        <span
-          key={organization}
-          className="inline-flex items-center gap-1.5"
-        >
+        <span key={organization} className="inline-flex items-center gap-1.5">
           {organizationLogo(organization) && (
             <SmartImage
               src={organizationLogo(organization)}
@@ -546,7 +543,7 @@ function DealCard({
       }}
     >
       {deal.iconUrl && (
-        <div className="relative z-10 mb-4 aspect-[3/1] w-full overflow-hidden rounded-lg border border-line bg-soft">
+        <div className="relative z-10 -mx-5 -mt-5 mb-4 aspect-[3/1] w-auto overflow-hidden rounded-t-xl bg-soft">
           <SmartImage
             src={deal.iconUrl}
             alt=""
@@ -558,25 +555,25 @@ function DealCard({
       )}
       <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent-ink">
-                {DEAL_TYPE_LABELS[deal.type]}
-              </span>
-              <span className="text-xs font-semibold text-muted">
-                <DealIssuer deal={deal} bankLogoUrl={bankLogoUrl} />
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 text-xs ${
-                  expired ? "text-red-600 dark:text-red-300" : "text-muted"
-                }`}
-              >
-                <CalendarDays size={13} />
-                {deadlineText(deal)}
-              </span>
-            </div>
-            <h2 className="text-base font-bold text-ink">{deal.title}</h2>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent-ink">
+              {DEAL_TYPE_LABELS[deal.type]}
+            </span>
+            <span className="text-xs font-semibold text-muted">
+              <DealIssuer deal={deal} bankLogoUrl={bankLogoUrl} />
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 text-xs ${
+                expired ? "text-red-600 dark:text-red-300" : "text-muted"
+              }`}
+            >
+              <CalendarDays size={13} />
+              {deadlineText(deal)}
+            </span>
           </div>
+          <h2 className="text-base font-bold text-ink">{deal.title}</h2>
         </div>
+      </div>
       <div className="relative z-10 mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
         <span className="inline-flex items-center gap-1.5">
           <MapPin size={14} />
@@ -585,7 +582,7 @@ function DealCard({
         {deal.type !== "bank" && (
           <span>适用发卡地：{regionLabels(deal.cardIssuanceRegions)}</span>
         )}
-        <span>卡类别：{cardTypeText(deal)}</span>
+        <span>{cardTypeText(deal)}</span>
       </div>
       <div className="relative z-10 mt-4 flex items-center justify-end gap-1">
         <button
@@ -671,7 +668,7 @@ function DealDetail({
       </div>
       <article className="panel p-6 sm:p-8">
         {deal.iconUrl && (
-          <div className="mb-5 aspect-[3/1] w-full overflow-hidden rounded-xl border border-line bg-soft">
+          <div className="-mx-6 -mt-6 mb-5 aspect-[3/1] w-auto overflow-hidden rounded-t-xl bg-soft sm:-mx-8 sm:-mt-8">
             <SmartImage
               src={deal.iconUrl}
               alt=""
@@ -710,12 +707,6 @@ function DealDetail({
           </div>
         </div>
         <dl className="mt-6 grid gap-3 border-t border-line pt-5 text-sm sm:grid-cols-2">
-          <Info
-            label="发行方"
-            value={
-              deal.type === "bank" ? deal.bankName : organizationText(deal)
-            }
-          />
           {deal.type === "organization" && (
             <Info
               label="适用发行地区"
@@ -724,11 +715,6 @@ function DealDetail({
           )}
           <Info label="活动地区" value={activityRegionText(deal)} />
           <Info label="卡类别" value={cardTypeText(deal)} />
-          <Info label="截止日期" value={formatDate(deal.deadline)} />
-          <Info
-            label="卡组织"
-            value={deal.organizations.join("、") || "不限"}
-          />
         </dl>
         {deal.url && (
           <a
@@ -877,7 +863,14 @@ function DealEditor({
       });
     }
     return entries;
-  }, [banks, bankRegion, form.bank, form.bankName, form.bankLogoUrl, form.cardIssuanceRegions]);
+  }, [
+    banks,
+    bankRegion,
+    form.bank,
+    form.bankName,
+    form.bankLogoUrl,
+    form.cardIssuanceRegions,
+  ]);
 
   const update = <K extends keyof DealInput>(key: K, value: DealInput[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -955,10 +948,7 @@ function DealEditor({
       !form.url.trim().startsWith("/")
     )
       return setLocalError("跳转地址需要是 http(s) 链接或站内路径。");
-    if (
-      form.iconUrl.trim() &&
-      !/^https?:\/\//i.test(form.iconUrl.trim())
-    )
+    if (form.iconUrl.trim() && !/^https?:\/\//i.test(form.iconUrl.trim()))
       return setLocalError("活动图标需要是 http(s) 外站图片地址。");
     setLocalError("");
     const selectedBank =
@@ -1050,7 +1040,9 @@ function DealEditor({
             {form.type === "organization" ? (
               <div>
                 <span className="text-sm font-semibold">卡组织</span>
-                <p className="mt-0.5 text-xs text-muted">可同时选择多个卡组织</p>
+                <p className="mt-0.5 text-xs text-muted">
+                  可同时选择多个卡组织
+                </p>
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm">
                   {DEAL_ORGANIZATIONS.map((item) => (
                     <label
@@ -1214,7 +1206,7 @@ function DealEditor({
                 options={[
                   { value: "domestic", label: "本土" },
                   { value: "overseas", label: "境外" },
-                  { value: "specific", label: "指定境外" },
+                  { value: "specific", label: "指定" },
                 ]}
                 className="mt-2 w-full"
               />
