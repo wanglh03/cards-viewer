@@ -550,7 +550,7 @@ function DealCard({
       }}
     >
       {deal.iconUrl && (
-        <div className="relative z-10 -mx-5 -mt-5 mb-4 aspect-[3/1] w-auto overflow-hidden rounded-t-xl bg-soft">
+        <div className="relative z-10 -mx-5 -mt-5 mb-4 aspect-[5/2] w-auto overflow-hidden rounded-t-xl bg-soft">
           <SmartImage
             src={deal.iconUrl}
             alt=""
@@ -588,7 +588,7 @@ function DealCard({
           {activityRegionText(deal)}
         </span>
         {deal.type !== "bank" && (
-          <span>适用发卡地：{shortIssuanceText(deal.cardIssuanceRegions)}</span>
+          <span>发卡地：{shortIssuanceText(deal.cardIssuanceRegions)}</span>
         )}
         <span>{cardTypeText(deal)}</span>
       </div>
@@ -676,7 +676,7 @@ function DealDetail({
       </div>
       <article className="panel p-6 sm:p-8">
         {deal.iconUrl && (
-          <div className="-mx-6 -mt-6 mb-5 aspect-[3/1] w-auto overflow-hidden rounded-t-xl bg-soft sm:-mx-8 sm:-mt-8">
+          <div className="-mx-6 -mt-6 mb-5 aspect-[5/2] w-auto overflow-hidden rounded-t-xl bg-soft sm:-mx-8 sm:-mt-8">
             <SmartImage
               src={deal.iconUrl}
               alt=""
@@ -958,7 +958,7 @@ function DealEditor({
     if (form.type === "bank" && (!form.bank || !form.bankName))
       return setLocalError("请选择银行。");
     if (form.activityArea === "specific" && !form.activityRegions.length)
-      return setLocalError("指定境外活动至少选择一个地区。");
+      return setLocalError("目的地活动至少选择一个地区。");
     if (
       form.url.trim() &&
       !/^https?:\/\//i.test(form.url.trim()) &&
@@ -1129,7 +1129,7 @@ function DealEditor({
                 aria-label="活动 Banner 图片 URL"
               />
               {form.iconUrl && (
-                <div className="mt-2 aspect-[3/1] w-full max-w-md overflow-hidden rounded-lg border border-line bg-soft">
+                <div className="mt-2 aspect-[5/2] w-full max-w-md overflow-hidden rounded-lg border border-line bg-soft">
                   <SmartImage
                     src={form.iconUrl}
                     alt=""
@@ -1231,7 +1231,7 @@ function DealEditor({
                 options={[
                   { value: "domestic", label: "本土" },
                   { value: "overseas", label: "境外" },
-                  { value: "specific", label: "指定境外" },
+                  { value: "specific", label: "目的地" },
                 ]}
                 className="mt-2 w-full"
               />

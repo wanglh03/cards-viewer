@@ -56,7 +56,7 @@ export const DEAL_TYPE_LABELS: Record<DealType, string> = {
 export const ACTIVITY_AREA_LABELS: Record<ActivityArea, string> = {
   domestic: "本土",
   overseas: "境外",
-  specific: "指定",
+  specific: "目的地",
 };
 
 export type RegionOption = { value: string; label: string };
@@ -138,8 +138,8 @@ export function activityAreaText(deal: Deal) {
   if (deal.activityArea !== "specific")
     return ACTIVITY_AREA_LABELS[deal.activityArea];
   return deal.activityRegions.length
-    ? `指定境外：${regionLabels(deal.activityRegions)}`
-    : "指定境外";
+    ? `${ACTIVITY_AREA_LABELS.specific}：${regionLabels(deal.activityRegions)}`
+    : ACTIVITY_AREA_LABELS.specific;
 }
 
 export function isPastDeadline(deadline: string) {
