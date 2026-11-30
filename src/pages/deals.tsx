@@ -530,7 +530,7 @@ function DealCard({
   const expired = isPastDeadline(deal.deadline);
   return (
     <article
-      className={`panel relative cursor-pointer p-5 transition hover:border-accent/60 ${
+      className={`panel relative cursor-pointer p-5 pb-3 transition hover:border-accent/60 ${
         expired ? "opacity-65" : ""
       }`}
       role="link"
@@ -582,7 +582,7 @@ function DealCard({
           <h2 className="text-base font-bold text-ink">{deal.title}</h2>
         </div>
       </div>
-      <div className="relative z-10 mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
+      <div className="relative z-10 mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
         <span className="inline-flex items-center gap-1.5">
           <MapPin size={14} />
           {activityRegionText(deal)}
@@ -592,7 +592,7 @@ function DealCard({
         )}
         <span>{cardTypeText(deal)}</span>
       </div>
-      <div className="relative z-10 mt-4 flex items-center justify-end gap-1">
+      <div className="relative z-10 mt-1 flex items-center justify-end gap-1">
         <button
           type="button"
           className="grid size-8 place-items-center rounded-lg text-muted transition hover:bg-accent/10 hover:text-accent-ink"
