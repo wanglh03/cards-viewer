@@ -11,6 +11,7 @@ export type Deal = {
   activityArea: ActivityArea;
   activityRegions: string[];
   url: string;
+  iconUrl: string;
   bank: string;
   bankName: string;
   organizations: string[];
@@ -118,6 +119,7 @@ export function emptyDealInput(type: DealType = "organization"): DealInput {
     activityArea: "domestic",
     activityRegions: [],
     url: "",
+    iconUrl: "",
     bank: "",
     bankName: "",
     organizations: [],

@@ -11,6 +11,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { PageHeading, Shell } from "../components/Shell";
+import { SmartImage } from "../components/SmartImage";
 import { Empty, Loading, SegmentedControl } from "../components/ui";
 import { getIssuerValue } from "../lib/data";
 import { useCards } from "../lib/hooks";
@@ -440,26 +441,37 @@ function DealCard({
         window.dispatchEvent(new PopStateEvent("popstate"));
       }}
     >
+      {deal.iconUrl && (
+        <div className="relative z-10 mb-4 aspect-[3/1] w-full overflow-hidden rounded-lg border border-line bg-soft">
+          <SmartImage
+            src={deal.iconUrl}
+            alt=""
+            className="h-full w-full"
+            imgClassName="h-full w-full object-cover"
+            spinnerSize={16}
+          />
+        </div>
+      )}
       <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent-ink">
-              {DEAL_TYPE_LABELS[deal.type]}
-            </span>
-            <span className="text-xs font-semibold text-muted">
-              {organizationText(deal)}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 text-xs ${
-                expired ? "text-red-600 dark:text-red-300" : "text-muted"
-              }`}
-            >
-              <CalendarDays size={13} />
-              {deadlineText(deal)}
-            </span>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent-ink">
+                {DEAL_TYPE_LABELS[deal.type]}
+              </span>
+              <span className="text-xs font-semibold text-muted">
+                {organizationText(deal)}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 text-xs ${
+                  expired ? "text-red-600 dark:text-red-300" : "text-muted"
+                }`}
+              >
+                <CalendarDays size={13} />
+                {deadlineText(deal)}
+              </span>
+            </div>
+            <h2 className="text-lg font-bold text-ink">{deal.title}</h2>
           </div>
-          <h2 className="text-lg font-bold text-ink">{deal.title}</h2>
-        </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {deal.url && (
             <a
@@ -555,30 +567,45 @@ function DealDetail({
         )}
       </div>
       <article className="panel p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-bold text-accent-ink">
-            {DEAL_TYPE_LABELS[deal.type]}
-          </span>
-          <span className="text-sm font-semibold text-muted">
-            {organizationText(deal)}
-          </span>
-          <span
-            className={`inline-flex items-center gap-1 text-sm ${
-              expired ? "text-red-600 dark:text-red-300" : "text-muted"
-            }`}
-          >
-            <CalendarDays size={15} />
-            {deadlineText(deal)}
-          </span>
-        </div>
-        <h1 className="mt-3 text-2xl font-bold text-ink sm:text-3xl">
-          {deal.title}
-        </h1>
-        {deal.description && (
-          <p className="mt-4 whitespace-pre-line text-sm leading-7 text-muted">
-            {deal.description}
-          </p>
+        {deal.iconUrl && (
+          <div className="mb-5 aspect-[3/1] w-full overflow-hidden rounded-xl border border-line bg-soft">
+            <SmartImage
+              src={deal.iconUrl}
+              alt=""
+              className="h-full w-full"
+              imgClassName="h-full w-full object-cover"
+              spinnerSize={18}
+            />
+          </div>
         )}
+        <div className="flex items-start gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-bold text-accent-ink">
+                {DEAL_TYPE_LABELS[deal.type]}
+              </span>
+              <span className="text-sm font-semibold text-muted">
+                {organizationText(deal)}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 text-sm ${
+                  expired ? "text-red-600 dark:text-red-300" : "text-muted"
+                }`}
+              >
+                <CalendarDays size={15} />
+                {deadlineText(deal)}
+              </span>
+            </div>
+            <h1 className="mt-3 text-2xl font-bold text-ink sm:text-3xl">
+              {deal.title}
+            </h1>
+            {deal.description && (
+              <p className="mt-4 whitespace-pre-line text-sm leading-7 text-muted">
+                {deal.description}
+              </p>
+            )}
+          </div>
+        </div>
         <dl className="mt-6 grid gap-3 border-t border-line pt-5 text-sm sm:grid-cols-2">
           <Info
             label="发行方"
@@ -689,6 +716,7 @@ function DealEditor({
           activityArea: deal.activityArea,
           activityRegions: deal.activityRegions,
           url: deal.url,
+          iconUrl: deal.iconUrl || "",
           bank: deal.bank,
           bankName: deal.bankName,
           organizations: deal.organizations,
@@ -808,6 +836,11 @@ function DealEditor({
       !form.url.trim().startsWith("/")
     )
       return setLocalError("跳转地址需要是 http(s) 链接或站内路径。");
+    if (
+      form.iconUrl.trim() &&
+      !/^https?:\/\//i.test(form.iconUrl.trim())
+    )
+      return setLocalError("活动图标需要是 http(s) 外站图片地址。");
     setLocalError("");
     const selectedBank =
       form.type === "bank"
@@ -818,6 +851,7 @@ function DealEditor({
       title,
       description: form.description.trim(),
       url: form.url.trim(),
+      iconUrl: form.iconUrl.trim(),
       cardIssuanceRegions:
         form.type === "bank" && selectedBank
           ? [selectedBank.issuanceRegion]
@@ -957,6 +991,31 @@ function DealEditor({
                 placeholder="https://… 或 /docs/…"
               />
             </label>
+
+            <div className="text-sm font-semibold">
+              活动 Banner 图片 URL
+              <input
+                className="control mt-1.5"
+                value={form.iconUrl}
+                onChange={(event) => update("iconUrl", event.target.value)}
+                placeholder="https://example.com/banner.png"
+                aria-label="活动 Banner 图片 URL"
+              />
+              {form.iconUrl && (
+                <div className="mt-2 aspect-[3/1] w-full max-w-md overflow-hidden rounded-lg border border-line bg-soft">
+                  <SmartImage
+                    src={form.iconUrl}
+                    alt=""
+                    className="h-full w-full"
+                    imgClassName="h-full w-full object-cover"
+                    spinnerSize={16}
+                  />
+                </div>
+              )}
+              <p className="mt-1 text-xs font-normal text-muted">
+                外站横版图片地址，建议比例 3:1。
+              </p>
+            </div>
 
             <label className="block text-sm font-semibold">
               活动描述

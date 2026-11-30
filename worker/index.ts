@@ -203,6 +203,10 @@ function validateDealInput(value: unknown): DealInput | string {
   if (url && !/^https?:\/\//i.test(url) && !url.startsWith("/"))
     return "活动跳转地址需要是 http(s) 链接或站内路径。";
 
+  const iconUrl = asString(input.iconUrl, 2000);
+  if (iconUrl && !/^https?:\/\//i.test(iconUrl))
+    return "活动图标需要是 http(s) 外站图片地址。";
+
   return {
     type,
     title,
@@ -216,6 +220,7 @@ function validateDealInput(value: unknown): DealInput | string {
     bank,
     bankName,
     url,
+    iconUrl,
   };
 }
 
@@ -224,7 +229,12 @@ async function readDealStore(env: DealsEnv): Promise<DealStore> {
   if (!object) return { nextId: 1, deals: [] };
   try {
     const data = (await object.json()) as Partial<DealStore>;
-    const deals = Array.isArray(data.deals) ? data.deals : [];
+    const deals = Array.isArray(data.deals)
+      ? data.deals.map((deal) => ({
+          ...deal,
+          iconUrl: typeof deal.iconUrl === "string" ? deal.iconUrl : "",
+        }))
+      : [];
     return {
       nextId:
         typeof data.nextId === "number" && data.nextId > 0
