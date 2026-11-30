@@ -24,6 +24,7 @@ import {
   DEAL_ORGANIZATIONS,
   DEAL_REGIONS,
   DEAL_REGION_LABELS,
+  DEAL_REGISTRATION_LABELS,
   DEAL_TYPE_LABELS,
   activityAreaText,
   emptyDealInput,
@@ -32,6 +33,7 @@ import {
   type ActivityArea,
   type Deal,
   type DealInput,
+  type DealRegistration,
   type DealType,
 } from "../lib/deals";
 
@@ -145,6 +147,22 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 function organizationText(deal: Deal) {
   if (deal.type === "bank") return deal.bankName || deal.bank || "银行活动";
   return deal.organizations.join("、") || "卡组织活动";
+}
+
+function DealRegistrationBadge({ deal }: { deal: Deal }) {
+  const required = deal.registration === "required";
+  return (
+    <span
+      className={`rounded-full border px-2 py-0.5 text-xs font-bold ${
+        required
+          ? "border-amber-300/70 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-300"
+          : "border-line bg-soft text-muted"
+      }`}
+    >
+      {DEAL_REGISTRATION_LABELS[deal.registration] ||
+        DEAL_REGISTRATION_LABELS.not_required}
+    </span>
+  );
 }
 
 function DealOrganizationLogos({ deal }: { deal: Deal }) {
@@ -566,6 +584,7 @@ function DealCard({
             <span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent-ink">
               {DEAL_TYPE_LABELS[deal.type]}
             </span>
+            <DealRegistrationBadge deal={deal} />
             {deal.type === "bank" && <DealOrganizationLogos deal={deal} />}
             <span className="text-xs font-semibold text-muted">
               <DealIssuer deal={deal} bankLogoUrl={bankLogoUrl} />
@@ -692,6 +711,7 @@ function DealDetail({
               <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-bold text-accent-ink">
                 {DEAL_TYPE_LABELS[deal.type]}
               </span>
+              <DealRegistrationBadge deal={deal} />
               {deal.type === "bank" && <DealOrganizationLogos deal={deal} />}
               <span className="text-sm font-semibold text-muted">
                 <DealIssuer deal={deal} bankLogoUrl={bankLogoUrl} />
@@ -813,6 +833,7 @@ function DealEditor({
           type: deal.type,
           title: deal.title,
           description: deal.description,
+          registration: deal.registration || "not_required",
           deadline: deal.deadline,
           cardIssuanceRegions: deal.cardIssuanceRegions,
           activityArea: deal.activityArea,
@@ -1027,6 +1048,20 @@ function DealEditor({
                 options={[
                   { value: "organization", label: "卡组织活动" },
                   { value: "bank", label: "银行活动" },
+                ]}
+                className="mt-2 w-full"
+              />
+            </div>
+
+            <div>
+              <span className="text-sm font-semibold">登记要求</span>
+              <SegmentedControl<DealRegistration>
+                label="登记要求"
+                value={form.registration}
+                onChange={(value) => update("registration", value)}
+                options={[
+                  { value: "not_required", label: "无需登记" },
+                  { value: "required", label: "需登记" },
                 ]}
                 className="mt-2 w-full"
               />

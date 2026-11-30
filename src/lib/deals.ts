@@ -1,11 +1,13 @@
 export type DealType = "organization" | "bank";
 export type ActivityArea = "domestic" | "overseas" | "specific";
+export type DealRegistration = "not_required" | "required";
 
 export type Deal = {
   id: number;
   type: DealType;
   title: string;
   description: string;
+  registration: DealRegistration;
   deadline: string;
   cardIssuanceRegions: string[];
   activityArea: ActivityArea;
@@ -51,6 +53,11 @@ export const DEAL_CARD_TYPE_LABELS: Record<string, string> = {
 export const DEAL_TYPE_LABELS: Record<DealType, string> = {
   organization: "卡组织活动",
   bank: "银行活动",
+};
+
+export const DEAL_REGISTRATION_LABELS: Record<DealRegistration, string> = {
+  not_required: "无需登记",
+  required: "需登记",
 };
 
 export const ACTIVITY_AREA_LABELS: Record<ActivityArea, string> = {
@@ -115,6 +122,7 @@ export function emptyDealInput(type: DealType = "organization"): DealInput {
     type,
     title: "",
     description: "",
+    registration: "not_required",
     deadline: "",
     cardIssuanceRegions: [],
     activityArea: "domestic",

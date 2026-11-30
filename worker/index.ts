@@ -171,6 +171,9 @@ function validateDealInput(value: unknown): DealInput | string {
   const title = asString(input.title, 120);
   if (!title) return "请填写活动标题。";
 
+  const registration =
+    input.registration === "required" ? "required" : "not_required";
+
   const deadline = asString(input.deadline, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return "请填写有效的截止日期。";
   if (Number.isNaN(new Date(`${deadline}T00:00:00`).getTime()))
@@ -238,6 +241,7 @@ function validateDealInput(value: unknown): DealInput | string {
     type,
     title,
     description: asString(input.description, 5000),
+    registration,
     deadline,
     activityArea,
     activityRegions: activityArea === "specific" ? activityRegions : [],
@@ -260,6 +264,8 @@ async function readDealStore(env: DealsEnv): Promise<DealStore> {
     const deals = Array.isArray(data.deals)
       ? data.deals.map((deal) => ({
           ...deal,
+          registration:
+            deal.registration === "required" ? "required" : "not_required",
           iconUrl: typeof deal.iconUrl === "string" ? deal.iconUrl : "",
           bankLogoUrl:
             typeof deal.bankLogoUrl === "string" ? deal.bankLogoUrl : "",
