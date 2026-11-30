@@ -1,6 +1,29 @@
 import shortLinks from "../src/config/short-links.json";
+import {
+  DEAL_CARD_TYPES,
+  DEAL_ORGANIZATIONS,
+  DEAL_REGION_CODES,
+  type ActivityArea,
+  type Deal,
+  type DealInput,
+} from "../src/lib/deals";
 
 const CDN_ORIGIN = "https://cards-cdn.gtbro.vip";
+const DEALS_KEY = "deals/v1.json";
+const DEALS_COOKIE = "cards_deals_editor";
+const DEALS_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+const DEALS_SESSION_MESSAGE = "cards-viewer-deals-editor-v1";
+
+type DealsEnv = Env & {
+  DEALS: R2Bucket;
+  DEALS_PIN?: string;
+};
+
+type DealStore = {
+  nextId: number;
+  deals: Deal[];
+};
+
 const JSON_PROXY_URLS = new Map(
   ["gallery", "bin", "withdrawal", "my", "wallet", "collection", "credit", "myissuers"]
     .map((page) => [`/json/${page}.json`, `${CDN_ORIGIN}/json/${page}.json`]),
@@ -38,9 +61,316 @@ function methodNotAllowed() {
   });
 }
 
+function apiHeaders(extra?: HeadersInit): Headers {
+  const headers = new Headers(extra);
+  headers.set("cache-control", "no-store");
+  headers.set("content-type", "application/json; charset=utf-8");
+  return headers;
+}
+
+function apiJson(data: unknown, status = 200, extra?: HeadersInit) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: apiHeaders(extra),
+  });
+}
+
+function apiError(status: number, message: string) {
+  return apiJson({ error: message }, status);
+}
+
+function base64Url(bytes: Uint8Array) {
+  let binary = "";
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function sessionToken(pin: string) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(pin),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(DEALS_SESSION_MESSAGE),
+  );
+  return base64Url(new Uint8Array(signature));
+}
+
+function cookieValue(request: Request, name: string) {
+  const cookie = request.headers.get("cookie") || "";
+  for (const part of cookie.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return rest.join("=");
+  }
+  return "";
+}
+
+async function isDealsEditor(request: Request, env: DealsEnv) {
+  if (!env.DEALS_PIN) return false;
+  const value = cookieValue(request, DEALS_COOKIE);
+  if (!value) return false;
+  return value === (await sessionToken(env.DEALS_PIN));
+}
+
+function dealsCookie(request: Request, token: string, maxAge: number) {
+  const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  return `${DEALS_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
+function sameOrigin(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  return origin === new URL(request.url).origin;
+}
+
+function asString(value: unknown, maxLength: number) {
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+}
+
+function stringArray(value: unknown, allowed: Set<string>, maxItems: number) {
+  if (!Array.isArray(value)) return [];
+  return [
+    ...new Set(
+      value
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter((item) => allowed.has(item)),
+    ),
+  ].slice(0, maxItems);
+}
+
+function validateDealInput(value: unknown): DealInput | string {
+  if (!value || typeof value !== "object") return "活动数据格式不正确。";
+  const input = value as Record<string, unknown>;
+  const type = input.type === "bank" ? "bank" : input.type === "organization" ? "organization" : "";
+  if (!type) return "活动类型不正确。";
+
+  const title = asString(input.title, 120);
+  if (!title) return "请填写活动标题。";
+
+  const deadline = asString(input.deadline, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return "请填写有效的截止日期。";
+  if (Number.isNaN(new Date(`${deadline}T00:00:00`).getTime()))
+    return "请填写有效的截止日期。";
+
+  const activityArea =
+    input.activityArea === "domestic" ||
+    input.activityArea === "overseas" ||
+    input.activityArea === "specific"
+      ? (input.activityArea as ActivityArea)
+      : "";
+  if (!activityArea) return "请选择活动地区。";
+
+  const activityRegions = stringArray(
+    input.activityRegions,
+    DEAL_REGION_CODES,
+    60,
+  );
+  if (activityArea === "specific" && !activityRegions.length)
+    return "指定境外活动至少选择一个地区。";
+
+  const organizations = stringArray(
+    input.organizations,
+    new Set<string>(DEAL_ORGANIZATIONS),
+    10,
+  );
+  if (type === "organization" && organizations.length !== 1)
+    return "卡组织活动需要选择一个卡组织。";
+
+  const cardTypes = stringArray(
+    input.cardTypes,
+    new Set<string>(DEAL_CARD_TYPES),
+    DEAL_CARD_TYPES.length,
+  );
+  const cardIssuanceRegions = stringArray(
+    input.cardIssuanceRegions,
+    DEAL_REGION_CODES,
+    60,
+  );
+
+  const bank = type === "bank" ? asString(input.bank, 160) : "";
+  const bankName = type === "bank" ? asString(input.bankName, 120) : "";
+  if (type === "bank" && (!bank || !bankName)) return "银行活动需要选择银行。";
+
+  const url = asString(input.url, 2000);
+  if (url && !/^https?:\/\//i.test(url) && !url.startsWith("/"))
+    return "活动跳转地址需要是 http(s) 链接或站内路径。";
+
+  return {
+    type,
+    title,
+    description: asString(input.description, 5000),
+    deadline,
+    activityArea,
+    activityRegions: activityArea === "specific" ? activityRegions : [],
+    cardIssuanceRegions,
+    organizations,
+    cardTypes,
+    bank,
+    bankName,
+    url,
+  };
+}
+
+async function readDealStore(env: DealsEnv): Promise<DealStore> {
+  const object = await env.DEALS.get(DEALS_KEY);
+  if (!object) return { nextId: 1, deals: [] };
+  try {
+    const data = (await object.json()) as Partial<DealStore>;
+    const deals = Array.isArray(data.deals) ? data.deals : [];
+    return {
+      nextId:
+        typeof data.nextId === "number" && data.nextId > 0
+          ? data.nextId
+          : deals.reduce((max, deal) => Math.max(max, deal.id), 0) + 1,
+      deals,
+    };
+  } catch {
+    return { nextId: 1, deals: [] };
+  }
+}
+
+async function writeDealStore(env: DealsEnv, store: DealStore) {
+  await env.DEALS.put(DEALS_KEY, JSON.stringify(store), {
+    httpMetadata: { contentType: "application/json" },
+  });
+}
+
+function sortDeals(deals: Deal[]) {
+  return [...deals].sort(
+    (a, b) => a.deadline.localeCompare(b.deadline) || a.id - b.id,
+  );
+}
+
+async function handleDealsApi(
+  request: Request,
+  env: DealsEnv,
+  id: string | undefined,
+): Promise<Response> {
+  const url = new URL(request.url);
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: apiHeaders() });
+  }
+
+  if (id === "session") {
+    if (request.method === "GET") {
+      return apiJson({ authenticated: await isDealsEditor(request, env) });
+    }
+    if (request.method === "POST") {
+      if (!env.DEALS_PIN) return apiError(500, "编辑功能尚未配置。");
+      let body: unknown;
+      try {
+        body = await request.json();
+      } catch {
+        return apiError(400, "请求格式不正确。");
+      }
+      const pin = asString((body as Record<string, unknown>)?.pin, 20);
+      if (!/^\d{6}$/.test(pin) || pin !== env.DEALS_PIN)
+        return apiError(401, "PIN 不正确。");
+      const token = await sessionToken(env.DEALS_PIN);
+      return apiJson(
+        { authenticated: true },
+        200,
+        { "set-cookie": dealsCookie(request, token, DEALS_COOKIE_MAX_AGE) },
+      );
+    }
+    if (request.method === "DELETE") {
+      return apiJson(
+        { authenticated: false },
+        200,
+        { "set-cookie": dealsCookie(request, "", 0) },
+      );
+    }
+    return methodNotAllowed();
+  }
+
+  if (id && !/^\d+$/.test(id)) return apiError(404, "活动不存在。");
+  const dealId = id ? Number(id) : 0;
+
+  if (request.method === "GET") {
+    const store = await readDealStore(env);
+    if (id) {
+      const deal = store.deals.find((item) => item.id === dealId);
+      if (!deal) return apiError(404, "活动不存在。");
+      return apiJson({ deal });
+    }
+    return apiJson({ deals: sortDeals(store.deals) });
+  }
+
+  if (request.method !== "POST" && request.method !== "PUT" && request.method !== "DELETE")
+    return methodNotAllowed();
+
+  if (!sameOrigin(request)) return apiError(403, "请求来源不正确。");
+  if (!(await isDealsEditor(request, env)))
+    return apiError(401, "请先输入 PIN 解锁编辑。");
+
+  if (request.method === "DELETE") {
+    if (!id) return apiError(400, "缺少活动编号。");
+    const store = await readDealStore(env);
+    const nextDeals = store.deals.filter((item) => item.id !== dealId);
+    if (nextDeals.length === store.deals.length)
+      return apiError(404, "活动不存在。");
+    await writeDealStore(env, { ...store, deals: nextDeals });
+    return apiJson({ ok: true });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiError(400, "请求格式不正确。");
+  }
+  const validated = validateDealInput(body);
+  if (typeof validated === "string") return apiError(400, validated);
+
+  const now = new Date().toISOString();
+  const store = await readDealStore(env);
+
+  if (request.method === "POST") {
+    const deal: Deal = {
+      ...validated,
+      id: store.nextId,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const nextStore = {
+      nextId: store.nextId + 1,
+      deals: [...store.deals, deal],
+    };
+    await writeDealStore(env, nextStore);
+    return apiJson({ deal }, 201);
+  }
+
+  if (!id) return apiError(400, "缺少活动编号。");
+  const index = store.deals.findIndex((item) => item.id === dealId);
+  if (index < 0) return apiError(404, "活动不存在。");
+  const deal: Deal = {
+    ...store.deals[index],
+    ...validated,
+    id: dealId,
+    updatedAt: now,
+  };
+  const deals = [...store.deals];
+  deals[index] = deal;
+  await writeDealStore(env, { ...store, deals });
+  return apiJson({ deal });
+}
+
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    const dealsMatch = url.pathname.match(/^\/api\/deals(?:\/([^/]+))?\/?$/);
+    if (dealsMatch) {
+      return handleDealsApi(request, env as DealsEnv, dealsMatch[1]);
+    }
     const shortLinkMatch = url.pathname.match(/^\/s\/([^/]+)\/?$/);
 
     const logoMatch = url.pathname.match(/^\/export-logos\/([^/]+\.(?:png|svg|webp|ico|jpe?g|gif|avif))$/i);

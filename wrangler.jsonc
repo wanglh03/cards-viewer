@@ -11,7 +11,14 @@
       "/json/*",
       "/docs-data/*",
       "/s/*",
-      "/export-logos/*"
-    ],
+      "/export-logos/*",
+      "/api/*"
+    ]
   },
+  "r2_buckets": [
+    {
+      "binding": "DEALS",
+      "bucket_name": "cards-viewer-deals"
+    }
+  ]
 }

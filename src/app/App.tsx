@@ -48,6 +48,9 @@ const CollectionPage = lazy(() =>
     default: module.CollectionPage,
   })),
 );
+const DealsPage = lazy(() =>
+  import("../pages/deals").then((module) => ({ default: module.DealsPage })),
+);
 
 function PersonalRoute({ kind }: { kind: "credit" | "wallet" }) {
   const { cards, loading } = useCards(kind);
@@ -86,6 +89,8 @@ export function App() {
   else if (path === "/credit") page = <PersonalRoute kind="credit" />;
   else if (path === "/wallet") page = <PersonalRoute kind="wallet" />;
   else if (path === "/collection") page = <CollectionPage />;
+  else if (path === "/deals" || /^\/deals\/\d+$/.test(path))
+    page = <DealsPage path={path} />;
 
   return <Suspense fallback={<RouteLoading />}>{page}</Suspense>;
 }

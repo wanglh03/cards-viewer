@@ -15,6 +15,10 @@
       "url": "/bin"
     },
     {
+      "label": "卡片活动",
+      "url": "/deals"
+    },
+    {
       "label": "开户邀请码",
       "url": "/docs/referral"
     },
