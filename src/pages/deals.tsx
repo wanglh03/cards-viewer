@@ -147,14 +147,21 @@ function organizationText(deal: Deal) {
   return deal.organizations.join("、") || "卡组织活动";
 }
 
-function DealIssuer({ deal }: { deal: Deal }) {
+function DealIssuer({
+  deal,
+  bankLogoUrl,
+}: {
+  deal: Deal;
+  bankLogoUrl?: string;
+}) {
   if (deal.type === "bank") {
+    const logoSrc = deal.bankLogoUrl || bankLogoUrl || "";
     return (
       <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
         <span className="inline-flex min-w-0 items-center gap-1.5">
-          {deal.bankLogoUrl && (
+          {logoSrc && (
             <SmartImage
-              src={deal.bankLogoUrl}
+              src={logoSrc}
               alt=""
               className="size-5 shrink-0"
               imgClassName="size-full object-contain"
@@ -258,8 +265,22 @@ export function DealsPage({ path }: { path: string }) {
   const [organization, setOrganization] = useState(ALL);
   const [query, setQuery] = useState("");
 
-  const { cards } = useCards("gallery", authenticated);
+  const needsBankLogos = useMemo(
+    () => deals.some((deal) => deal.type === "bank" && !deal.bankLogoUrl),
+    [deals],
+  );
+  const { cards } = useCards("gallery", authenticated || needsBankLogos);
   const bankOptions = useMemo(() => buildBankOptions(cards), [cards]);
+  const bankLogoByValue = useMemo(() => {
+    const map = new Map<string, string>();
+    cards.forEach((card) => {
+      const value = getIssuerValue(card);
+      if (value && !map.has(value)) map.set(value, card.bankLogoUrl);
+    });
+    return map;
+  }, [cards]);
+  const bankLogoFor = (deal: Deal) =>
+    deal.bankLogoUrl || bankLogoByValue.get(deal.bank) || "";
 
   const loadDeals = async () => {
     setLoadError("");
@@ -370,6 +391,7 @@ export function DealsPage({ path }: { path: string }) {
         selectedDeal ? (
           <DealDetail
             deal={selectedDeal}
+            bankLogoUrl={bankLogoFor(selectedDeal)}
             authenticated={authenticated}
             onEdit={() => openEditEditor(selectedDeal)}
           />
@@ -452,11 +474,12 @@ export function DealsPage({ path }: { path: string }) {
           ) : loadError ? (
             <Empty text={loadError} />
           ) : filteredDeals.length ? (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
               {filteredDeals.map((deal) => (
                 <DealCard
                   key={deal.id}
                   deal={deal}
+                  bankLogoUrl={bankLogoFor(deal)}
                   authenticated={authenticated}
                   onEdit={() => openEditEditor(deal)}
                 />
@@ -491,10 +514,12 @@ export function DealsPage({ path }: { path: string }) {
 
 function DealCard({
   deal,
+  bankLogoUrl,
   authenticated,
   onEdit,
 }: {
   deal: Deal;
+  bankLogoUrl: string;
   authenticated: boolean;
   onEdit: () => void;
 }) {
@@ -538,7 +563,7 @@ function DealCard({
                 {DEAL_TYPE_LABELS[deal.type]}
               </span>
               <span className="text-xs font-semibold text-muted">
-                <DealIssuer deal={deal} />
+                <DealIssuer deal={deal} bankLogoUrl={bankLogoUrl} />
               </span>
               <span
                 className={`inline-flex items-center gap-1 text-xs ${
@@ -549,7 +574,7 @@ function DealCard({
                 {deadlineText(deal)}
               </span>
             </div>
-            <h2 className="text-lg font-bold text-ink">{deal.title}</h2>
+            <h2 className="text-base font-bold text-ink">{deal.title}</h2>
           </div>
         </div>
       <div className="relative z-10 mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
@@ -606,10 +631,12 @@ function DealCard({
 
 function DealDetail({
   deal,
+  bankLogoUrl,
   authenticated,
   onEdit,
 }: {
   deal: Deal;
+  bankLogoUrl: string;
   authenticated: boolean;
   onEdit: () => void;
 }) {
@@ -661,7 +688,7 @@ function DealDetail({
                 {DEAL_TYPE_LABELS[deal.type]}
               </span>
               <span className="text-sm font-semibold text-muted">
-                <DealIssuer deal={deal} />
+                <DealIssuer deal={deal} bankLogoUrl={bankLogoUrl} />
               </span>
               <span
                 className={`inline-flex items-center gap-1 text-sm ${
@@ -813,6 +840,13 @@ function DealEditor({
     const match = banks.find((bank) => bank.value === form.bank);
     if (match) setBankRegion(match.regionKey);
   }, [banks, form.type, form.bank]);
+
+  useEffect(() => {
+    if (form.type !== "bank" || form.bankLogoUrl || !form.bank) return;
+    const match = banks.find((bank) => bank.value === form.bank);
+    if (match?.logoUrl)
+      setForm((current) => ({ ...current, bankLogoUrl: match.logoUrl }));
+  }, [banks, form.type, form.bank, form.bankLogoUrl]);
 
   const regions = useMemo(() => bankRegionOptions(banks), [banks]);
   const bankList = useMemo(() => {
