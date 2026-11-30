@@ -581,10 +581,6 @@ function DealCard({
       <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-bold text-accent-ink">
-              {DEAL_TYPE_LABELS[deal.type]}
-            </span>
-            <DealRegistrationBadge deal={deal} />
             {deal.type === "bank" && <DealOrganizationLogos deal={deal} />}
             <span className="text-xs font-semibold text-muted">
               <DealIssuer deal={deal} bankLogoUrl={bankLogoUrl} />
@@ -598,7 +594,10 @@ function DealCard({
               {deadlineText(deal)}
             </span>
           </div>
-          <h2 className="text-base font-bold text-ink">{deal.title}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-bold text-ink">{deal.title}</h2>
+            <DealRegistrationBadge deal={deal} />
+          </div>
         </div>
       </div>
       <div className="relative z-10 mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
@@ -711,7 +710,6 @@ function DealDetail({
               <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-bold text-accent-ink">
                 {DEAL_TYPE_LABELS[deal.type]}
               </span>
-              <DealRegistrationBadge deal={deal} />
               {deal.type === "bank" && <DealOrganizationLogos deal={deal} />}
               <span className="text-sm font-semibold text-muted">
                 <DealIssuer deal={deal} bankLogoUrl={bankLogoUrl} />
@@ -725,9 +723,12 @@ function DealDetail({
                 {deadlineText(deal)}
               </span>
             </div>
-            <h1 className="mt-3 text-2xl font-bold text-ink sm:text-3xl">
-              {deal.title}
-            </h1>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold text-ink sm:text-3xl">
+                {deal.title}
+              </h1>
+              <DealRegistrationBadge deal={deal} />
+            </div>
             {deal.description && (
               <p className="mt-4 whitespace-pre-line text-sm leading-7 text-muted">
                 {deal.description}
