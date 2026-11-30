@@ -74,7 +74,7 @@ export function CollectionPage() {
     setExporting(true);
     setExportError("");
     try {
-      const imageUrl = await exportCollectionImage(groups);
+      const imageUrl = await exportCollectionImage(groups, summary);
       setExportImageUrl((current) => {
         if (current) URL.revokeObjectURL(current);
         return imageUrl;
@@ -181,7 +181,7 @@ export function CollectionPage() {
                 </span>
               </div>
               <div className="panel p-5">
-                <div className="flex flex-wrap gap-x-5 gap-y-4">
+                <div className="flex flex-wrap gap-x-5 gap-y-4 text-sm">
                   {group.items.map((issuer) => (
                     <div
                       key={issuer.issuerKey}
@@ -262,26 +262,42 @@ type ExportPreparedItem = {
 };
 
 const EXPORT = {
-  width: 560,
-  padding: 28,
-  logoSize: 20,
-  lineHeight: 23,
-  itemGap: 14,
-  qrSize: 100,
+  width: 1000,
+  padding: 36,
+  logoSize: 24,
+  lineHeight: 30,
+  itemGap: 18,
+  qrSize: 120,
   scale: 2,
+  headerExtra: 34,
 };
 
-async function exportCollectionImage(groups: CollectionGroup[]) {
+async function exportCollectionImage(
+  groups: CollectionGroup[],
+  summary: CollectionSummary,
+) {
   await document.fonts?.ready;
   const measureCanvas = document.createElement("canvas");
   const measureContext = measureCanvas.getContext("2d");
   if (!measureContext) throw new Error("Canvas unavailable");
   measureContext.font = "500 14px system-ui, sans-serif";
 
-  const { width, padding, logoSize, lineHeight, itemGap, qrSize, scale } =
-    EXPORT;
+  const width = Math.min(
+    1280,
+    Math.max(EXPORT.width, Math.round(window.innerWidth * 0.9)),
+  );
+  const {
+    padding,
+    logoSize,
+    lineHeight,
+    itemGap,
+    qrSize,
+    scale,
+    headerExtra,
+  } = EXPORT;
   const contentWidth = width - padding * 2;
   const footerHeight = qrSize + 64;
+  const summaryText = `中国大陆活跃${summary.institutions}行${summary.legalEntities}法人行${summary.cardsExcludingAffiliated}户${summary.cards}卡`;
 
   const preparedGroups = groups.map((group) => ({
     ...group,
@@ -315,7 +331,7 @@ async function exportCollectionImage(groups: CollectionGroup[]) {
           rowTotal + Math.max(...row.map((item) => item.height)) + 9,
         0,
       ),
-    88 + footerHeight,
+    88 + headerExtra + footerHeight,
   );
 
   const sources = [
@@ -355,6 +371,8 @@ async function exportCollectionImage(groups: CollectionGroup[]) {
     lineHeight,
     qrSize,
     footerHeight,
+    headerExtra,
+    summary: summaryText,
     background: dark ? "#0d1310" : "#f4f6f3",
     text:
       styles.getPropertyValue("--color-ink").trim() ||
@@ -500,6 +518,8 @@ function drawCollectionExport(
     lineHeight: number;
     qrSize: number;
     footerHeight: number;
+    headerExtra: number;
+    summary: string;
     background: string;
     text: string;
     muted: string;
@@ -507,18 +527,29 @@ function drawCollectionExport(
     line: string;
   },
 ) {
-  const { width, height, padding, logoSize, lineHeight, qrSize, footerHeight } =
-    options;
+  const {
+    width,
+    height,
+    padding,
+    logoSize,
+    lineHeight,
+    qrSize,
+    footerHeight,
+    headerExtra,
+  } = options;
   context.fillStyle = options.background;
   context.fillRect(0, 0, width, height);
   context.fillStyle = options.text;
-  context.font = "700 28px system-ui, sans-serif";
-  context.fillText("银行收集进度", padding, 44);
+  context.font = "700 32px system-ui, sans-serif";
+  context.fillText("银行收集进度", padding, 50);
   context.fillStyle = options.muted;
-  context.font = "400 12px system-ui, sans-serif";
-  context.fillText(new Date().toLocaleDateString("zh-CN"), padding, 66);
+  context.font = "400 13px system-ui, sans-serif";
+  context.fillText(new Date().toLocaleDateString("zh-CN"), padding, 74);
+  context.fillStyle = options.text;
+  context.font = "600 15px system-ui, sans-serif";
+  context.fillText(options.summary, padding, 100);
 
-  let y = 96;
+  let y = 96 + headerExtra;
   groups.forEach((group) => {
     context.strokeStyle = options.line;
     context.beginPath();
@@ -526,11 +557,8 @@ function drawCollectionExport(
     context.lineTo(width - padding, y - 14);
     context.stroke();
     context.fillStyle = options.accent;
-    context.font = "700 16px system-ui, sans-serif";
-    const issuerCount = group.items.reduce(
-      (count, issuer) => count + 1 + (issuer.children?.length || 0),
-      0,
-    );
+    context.font = "700 18px system-ui, sans-serif";
+    const issuerCount = group.items.length;
     context.fillText(`${group.title}（${issuerCount} 家）`, padding, y + 3);
     y += 24;
     group.rows.forEach((row) => {
@@ -558,13 +586,13 @@ function drawCollectionExport(
               context.fillText(
                 token.issuer.name,
                 tokenX + (token.hideLogo ? 0 : logoSize + 8),
-                lineTop + 15,
+                lineTop + 18,
               );
               context.globalAlpha = 1;
             } else {
               context.fillStyle = options.text;
               context.font = "500 14px system-ui, sans-serif";
-              context.fillText(token.text, tokenX, lineTop + 15);
+              context.fillText(token.text, tokenX, lineTop + 18);
             }
             tokenX += token.width;
           });
