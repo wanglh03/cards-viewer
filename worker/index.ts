@@ -25,8 +25,16 @@ type DealStore = {
 };
 
 const JSON_PROXY_URLS = new Map(
-  ["gallery", "bin", "withdrawal", "my", "wallet", "collection", "credit", "myissuers"]
-    .map((page) => [`/json/${page}.json`, `${CDN_ORIGIN}/json/${page}.json`]),
+  [
+    "gallery",
+    "bin",
+    "withdrawal",
+    "my",
+    "wallet",
+    "collection",
+    "credit",
+    "myissuers",
+  ].map((page) => [`/json/${page}.json`, `${CDN_ORIGIN}/json/${page}.json`]),
 );
 function corsHeaders(): Headers {
   return new Headers({
@@ -84,7 +92,10 @@ function base64Url(bytes: Uint8Array) {
   bytes.forEach((byte) => {
     binary += String.fromCharCode(byte);
   });
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
 }
 
 async function sessionToken(pin: string) {
@@ -149,7 +160,12 @@ function stringArray(value: unknown, allowed: Set<string>, maxItems: number) {
 function validateDealInput(value: unknown): DealInput | string {
   if (!value || typeof value !== "object") return "活动数据格式不正确。";
   const input = value as Record<string, unknown>;
-  const type = input.type === "bank" ? "bank" : input.type === "organization" ? "organization" : "";
+  const type =
+    input.type === "bank"
+      ? "bank"
+      : input.type === "organization"
+        ? "organization"
+        : "";
   if (!type) return "活动类型不正确。";
 
   const title = asString(input.title, 120);
@@ -189,11 +205,19 @@ function validateDealInput(value: unknown): DealInput | string {
     new Set<string>(DEAL_CARD_TYPES),
     DEAL_CARD_TYPES.length,
   );
-  const cardIssuanceRegions = stringArray(
-    input.cardIssuanceRegions,
-    DEAL_REGION_CODES,
-    60,
-  );
+  const rawIssuance = Array.isArray(input.cardIssuanceRegions)
+    ? input.cardIssuanceRegions
+    : typeof input.cardIssuanceRegions === "string"
+      ? [input.cardIssuanceRegions]
+      : [];
+  const cardIssuanceRegions = [
+    ...new Set(
+      rawIssuance
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter(Boolean),
+    ),
+  ].slice(0, 20);
 
   const bank = type === "bank" ? asString(input.bank, 160) : "";
   const bankName = type === "bank" ? asString(input.bankName, 120) : "";
@@ -291,18 +315,14 @@ async function handleDealsApi(
       if (!/^\d{6}$/.test(pin) || pin !== env.DEALS_PIN)
         return apiError(401, "PIN 不正确。");
       const token = await sessionToken(env.DEALS_PIN);
-      return apiJson(
-        { authenticated: true },
-        200,
-        { "set-cookie": dealsCookie(request, token, DEALS_COOKIE_MAX_AGE) },
-      );
+      return apiJson({ authenticated: true }, 200, {
+        "set-cookie": dealsCookie(request, token, DEALS_COOKIE_MAX_AGE),
+      });
     }
     if (request.method === "DELETE") {
-      return apiJson(
-        { authenticated: false },
-        200,
-        { "set-cookie": dealsCookie(request, "", 0) },
-      );
+      return apiJson({ authenticated: false }, 200, {
+        "set-cookie": dealsCookie(request, "", 0),
+      });
     }
     return methodNotAllowed();
   }
@@ -320,7 +340,11 @@ async function handleDealsApi(
     return apiJson({ deals: sortDeals(store.deals) });
   }
 
-  if (request.method !== "POST" && request.method !== "PUT" && request.method !== "DELETE")
+  if (
+    request.method !== "POST" &&
+    request.method !== "PUT" &&
+    request.method !== "DELETE"
+  )
     return methodNotAllowed();
 
   if (!sameOrigin(request)) return apiError(403, "请求来源不正确。");
@@ -379,7 +403,6 @@ async function handleDealsApi(
   return apiJson({ deal });
 }
 
-
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -389,7 +412,9 @@ export default {
     }
     const shortLinkMatch = url.pathname.match(/^\/s\/([^/]+)\/?$/);
 
-    const logoMatch = url.pathname.match(/^\/export-logos\/([^/]+\.(?:png|svg|webp|ico|jpe?g|gif|avif))$/i);
+    const logoMatch = url.pathname.match(
+      /^\/export-logos\/([^/]+\.(?:png|svg|webp|ico|jpe?g|gif|avif))$/i,
+    );
     if (logoMatch) {
       let filename: string;
       try {
@@ -404,7 +429,11 @@ export default {
         return new Response(null, { status: 204, headers: corsHeaders() });
       }
       if (request.method === "GET" || request.method === "HEAD") {
-        return proxyResponse(request, `${CDN_ORIGIN}/issuers/logo/${encodeURIComponent(filename)}`, "public, max-age=3600");
+        return proxyResponse(
+          request,
+          `${CDN_ORIGIN}/issuers/logo/${encodeURIComponent(filename)}`,
+          "public, max-age=3600",
+        );
       }
       return methodNotAllowed();
     }

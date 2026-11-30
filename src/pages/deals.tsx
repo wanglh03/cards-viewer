@@ -28,7 +28,6 @@ import {
   activityAreaText,
   emptyDealInput,
   isPastDeadline,
-  parseRegionInput,
   regionLabels,
   type ActivityArea,
   type Deal,
@@ -236,6 +235,11 @@ function cardTypeText(deal: Deal) {
   return deal.cardTypes
     .map((type) => DEAL_CARD_TYPE_LABELS[type] || type)
     .join("、");
+}
+
+function shortIssuanceText(values: string[]) {
+  const text = regionLabels(values);
+  return text.length > 10 ? `${text.slice(0, 10)}…` : text;
 }
 
 function activityRegionText(deal: Deal) {
@@ -584,7 +588,7 @@ function DealCard({
           {activityRegionText(deal)}
         </span>
         {deal.type !== "bank" && (
-          <span>适用发卡地：{regionLabels(deal.cardIssuanceRegions)}</span>
+          <span>适用发卡地：{shortIssuanceText(deal.cardIssuanceRegions)}</span>
         )}
         <span>{cardTypeText(deal)}</span>
       </div>
@@ -904,7 +908,9 @@ function DealEditor({
         bank: "",
         bankName: "",
         bankLogoUrl: "",
-        cardIssuanceRegions: parseRegionInput(issuanceText),
+        cardIssuanceRegions: issuanceText.trim()
+          ? [issuanceText.trim()]
+          : [],
       };
     });
   };
@@ -1202,13 +1208,16 @@ function DealEditor({
                   onChange={(event) => {
                     const value = event.target.value;
                     setIssuanceText(value);
-                    update("cardIssuanceRegions", parseRegionInput(value));
+                    update(
+                      "cardIssuanceRegions",
+                      value.trim() ? [value.trim()] : [],
+                    );
                   }}
-                  placeholder="例如：中国大陆、香港、日本"
+                  placeholder="例如：中国大陆、香港及澳门发行"
                   aria-label="适用卡的发行地区"
                 />
                 <p className="mt-1 text-xs font-normal text-muted">
-                  多个地区用顿号或逗号分隔；留空表示全部地区。
+                  纯文本，可自由填写；留空表示全部地区。
                 </p>
               </div>
             )}
@@ -1222,7 +1231,7 @@ function DealEditor({
                 options={[
                   { value: "domestic", label: "本土" },
                   { value: "overseas", label: "境外" },
-                  { value: "specific", label: "指定" },
+                  { value: "specific", label: "指定境外" },
                 ]}
                 className="mt-2 w-full"
               />
