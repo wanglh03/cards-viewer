@@ -2,8 +2,6 @@ import {
   ArrowLeft,
   CalendarDays,
   ExternalLink,
-  LockKeyhole,
-  LogOut,
   MapPin,
   Pencil,
   Plus,
@@ -110,11 +108,6 @@ export function DealsPage({ path }: { path: string }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
-  const [sessionLoading, setSessionLoading] = useState(true);
-  const [pinOpen, setPinOpen] = useState(false);
-  const [pin, setPin] = useState("");
-  const [pinError, setPinError] = useState("");
-  const [pinSaving, setPinSaving] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
   const [saving, setSaving] = useState(false);
@@ -150,8 +143,7 @@ export function DealsPage({ path }: { path: string }) {
   useEffect(() => {
     fetchJson<SessionResponse>(`${DEALS_API}/session`)
       .then((data) => setAuthenticated(data.authenticated))
-      .catch(() => setAuthenticated(false))
-      .finally(() => setSessionLoading(false));
+      .catch(() => setAuthenticated(false));
   }, []);
 
   const organizations = useMemo(() => issuersFromDeals(deals), [deals]);
@@ -192,44 +184,6 @@ export function DealsPage({ path }: { path: string }) {
     setEditingDeal(deal);
     setFormError("");
     setEditorOpen(true);
-  };
-
-  const openPin = () => {
-    setPin("");
-    setPinError("");
-    setPinOpen(true);
-  };
-
-  const unlock = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!/^\d{6}$/.test(pin)) {
-      setPinError("请输入 6 位数字 PIN。");
-      return;
-    }
-    setPinSaving(true);
-    setPinError("");
-    try {
-      await fetchJson<SessionResponse>(`${DEALS_API}/session`, {
-        method: "POST",
-        body: JSON.stringify({ pin }),
-      });
-      setAuthenticated(true);
-      setPinOpen(false);
-    } catch (error) {
-      setPinError(error instanceof Error ? error.message : "PIN 验证失败。");
-    } finally {
-      setPinSaving(false);
-    }
-  };
-
-  const lock = async () => {
-    try {
-      await fetchJson<SessionResponse>(`${DEALS_API}/session`, {
-        method: "DELETE",
-      });
-    } finally {
-      setAuthenticated(false);
-    }
   };
 
   const saveDeal = async (input: DealInput) => {
@@ -303,38 +257,16 @@ export function DealsPage({ path }: { path: string }) {
             title="卡片活动"
             description="卡组织与银行的最新用卡活动，按截止日期排序。"
             action={
-              <div className="flex flex-wrap items-center gap-2">
-                {authenticated ? (
-                  <>
-                    <button
-                      type="button"
-                      className="primary-button"
-                      onClick={openNewEditor}
-                    >
-                      <Plus size={16} />
-                      新增活动
-                    </button>
-                    <button
-                      type="button"
-                      className="quiet-button"
-                      onClick={() => void lock()}
-                    >
-                      <LogOut size={15} />
-                      退出编辑
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className="quiet-button"
-                    onClick={openPin}
-                    disabled={sessionLoading}
-                  >
-                    <LockKeyhole size={15} />
-                    输入 PIN 编辑
-                  </button>
-                )}
-              </div>
+              authenticated ? (
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={openNewEditor}
+                >
+                  <Plus size={16} />
+                  新增活动
+                </button>
+              ) : undefined
             }
           />
 
@@ -408,17 +340,6 @@ export function DealsPage({ path }: { path: string }) {
             />
           )}
         </>
-      )}
-
-      {pinOpen && (
-        <PinDialog
-          pin={pin}
-          error={pinError}
-          saving={pinSaving}
-          onChange={setPin}
-          onClose={() => setPinOpen(false)}
-          onSubmit={unlock}
-        />
       )}
 
       {editorOpen && authenticated && (
@@ -640,84 +561,6 @@ function Info({ label, value }: { label: string; value: string }) {
     <div className="rounded-lg bg-soft px-3 py-2.5">
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="mt-1 font-semibold text-ink">{value || "不限"}</dd>
-    </div>
-  );
-}
-
-function PinDialog({
-  pin,
-  error,
-  saving,
-  onChange,
-  onClose,
-  onSubmit,
-}: {
-  pin: string;
-  error: string;
-  saving: boolean;
-  onChange: (value: string) => void;
-  onClose: () => void;
-  onSubmit: (event: FormEvent) => void;
-}) {
-  return (
-    <div
-      className="fixed inset-0 z-[90] grid place-items-center bg-black/50 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label="输入编辑 PIN"
-      onClick={onClose}
-    >
-      <form
-        className="modal-panel w-full max-w-sm p-5"
-        onClick={(event) => event.stopPropagation()}
-        onSubmit={onSubmit}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-ink">解锁在线编辑</h2>
-            <p className="mt-1 text-sm text-muted">
-              输入 6 位 PIN 后，本设备可编辑活动 1 年。
-            </p>
-          </div>
-          <button
-            type="button"
-            className="icon-button shrink-0"
-            onClick={onClose}
-            aria-label="关闭"
-          >
-            ×
-          </button>
-        </div>
-        <input
-          autoFocus
-          type="password"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={6}
-          className="control mt-5 text-center font-mono text-xl tracking-[0.35em]"
-          value={pin}
-          onChange={(event) =>
-            onChange(event.target.value.replace(/\D/g, "").slice(0, 6))
-          }
-          placeholder="••••••"
-          aria-label="六位 PIN"
-        />
-        {error && (
-          <p className="mt-2 text-sm text-red-600 dark:text-red-300">{error}</p>
-        )}
-        <div className="mt-4 flex justify-end gap-2">
-          <button type="button" className="quiet-button" onClick={onClose}>
-            取消
-          </button>
-          <button
-            type="submit"
-            className="primary-button"
-            disabled={saving || pin.length !== 6}
-          >
-            {saving ? "验证中" : "解锁"}
-          </button>
-        </div>
-      </form>
     </div>
   );
 }
