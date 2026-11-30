@@ -335,7 +335,7 @@ export function DealsPage({ path }: { path: string }) {
               text={
                 deals.length
                   ? "没有符合筛选条件的活动。"
-                  : "暂无活动。请先访问 /auth 解锁编辑，再添加活动。"
+                  : "暂无活动。"
               }
             />
           )}
@@ -712,7 +712,7 @@ function DealEditor({
       onClick={onCancel}
     >
       <form
-        className="modal-panel max-h-[94dvh] w-full max-w-4xl overflow-y-auto rounded-t-2xl p-5 sm:rounded-2xl sm:p-6"
+        className="modal-panel max-h-[94dvh] w-full max-w-4xl overflow-y-auto rounded-t-2xl border border-line bg-surface p-5 shadow-panel sm:rounded-2xl sm:p-6"
         onClick={(event) => event.stopPropagation()}
         onSubmit={submit}
       >
