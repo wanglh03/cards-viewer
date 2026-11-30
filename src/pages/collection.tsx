@@ -262,7 +262,7 @@ type ExportPreparedItem = {
 };
 
 const EXPORT = {
-  width: 1000,
+  width: 960,
   padding: 36,
   logoSize: 24,
   lineHeight: 30,
@@ -282,10 +282,7 @@ async function exportCollectionImage(
   if (!measureContext) throw new Error("Canvas unavailable");
   measureContext.font = "500 14px system-ui, sans-serif";
 
-  const width = Math.min(
-    1280,
-    Math.max(EXPORT.width, Math.round(window.innerWidth * 0.9)),
-  );
+  const width = EXPORT.width;
   const {
     padding,
     logoSize,
