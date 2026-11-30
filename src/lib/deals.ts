@@ -56,7 +56,7 @@ export const DEAL_TYPE_LABELS: Record<DealType, string> = {
 export const ACTIVITY_AREA_LABELS: Record<ActivityArea, string> = {
   domestic: "本土",
   overseas: "境外",
-  specific: "指定境外",
+  specific: "指定",
 };
 
 export type RegionOption = { value: string; label: string };
@@ -134,11 +134,47 @@ export function regionLabels(values: string[]) {
   return values.map((value) => DEAL_REGION_LABELS[value] || value).join("、");
 }
 
+const REGION_INPUT_ALIASES: Record<string, string> = {
+  ...Object.fromEntries(
+    DEAL_REGIONS.map((region) => [region.label, region.value]),
+  ),
+  中国: "CN",
+  大陆: "CN",
+  内地: "CN",
+  香港: "HK",
+  澳门: "MO",
+  台湾: "TW",
+  美国: "US",
+  英国: "GB",
+  日本: "JP",
+};
+
+export function parseRegionInput(value: string) {
+  const tokens = value
+    .split(/[，,、;；\s]+/)
+    .map((token) => token.trim())
+    .filter(Boolean);
+  if (
+    tokens.some((token) => ["全部", "不限", "全部地区"].includes(token))
+  )
+    return [];
+  const result: string[] = [];
+  tokens.forEach((token) => {
+    const code =
+      REGION_INPUT_ALIASES[token] ||
+      DEAL_REGION_LABELS[token] ||
+      (DEAL_REGION_CODES.has(token.toUpperCase()) ? token.toUpperCase() : "");
+    if (code && !result.includes(code)) result.push(code);
+  });
+  return result;
+}
+
 export function activityAreaText(deal: Deal) {
-  if (deal.activityArea !== "specific") return ACTIVITY_AREA_LABELS[deal.activityArea];
+  if (deal.activityArea !== "specific")
+    return ACTIVITY_AREA_LABELS[deal.activityArea];
   return deal.activityRegions.length
-    ? `指定境外：${regionLabels(deal.activityRegions)}`
-    : "指定境外";
+    ? `指定：${regionLabels(deal.activityRegions)}`
+    : "指定";
 }
 
 export function isPastDeadline(deadline: string) {

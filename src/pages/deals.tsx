@@ -28,6 +28,7 @@ import {
   activityAreaText,
   emptyDealInput,
   isPastDeadline,
+  parseRegionInput,
   regionLabels,
   type ActivityArea,
   type Deal,
@@ -824,6 +825,11 @@ function DealEditor({
   );
   const [localError, setLocalError] = useState("");
   const [bankRegion, setBankRegion] = useState("CN");
+  const [issuanceText, setIssuanceText] = useState(() =>
+    (deal?.cardIssuanceRegions || [])
+      .map((value) => DEAL_REGION_LABELS[value] || value)
+      .join("、"),
+  );
 
   useEffect(() => {
     if (form.type !== "bank" || !form.bank) return;
@@ -898,6 +904,7 @@ function DealEditor({
         bank: "",
         bankName: "",
         bankLogoUrl: "",
+        cardIssuanceRegions: parseRegionInput(issuanceText),
       };
     });
   };
@@ -1189,14 +1196,20 @@ function DealEditor({
             {form.type === "organization" && (
               <div>
                 <span className="text-sm font-semibold">适用卡的发行地区</span>
-                <p className="mt-0.5 text-xs text-muted">不选表示全部地区</p>
-                <div className="mt-2">
-                  <RegionChecks
-                    values={form.cardIssuanceRegions}
-                    onChange={(values) => update("cardIssuanceRegions", values)}
-                    maxHeight="max-h-40"
-                  />
-                </div>
+                <input
+                  className="control mt-1.5"
+                  value={issuanceText}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setIssuanceText(value);
+                    update("cardIssuanceRegions", parseRegionInput(value));
+                  }}
+                  placeholder="例如：中国大陆、香港、日本"
+                  aria-label="适用卡的发行地区"
+                />
+                <p className="mt-1 text-xs font-normal text-muted">
+                  多个地区用顿号或逗号分隔；留空表示全部地区。
+                </p>
               </div>
             )}
 
