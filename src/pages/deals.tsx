@@ -371,7 +371,7 @@ export function DealsPage({ path }: { path: string }) {
           ) : loadError ? (
             <Empty text={loadError} />
           ) : filteredDeals.length ? (
-            <div className="grid gap-4">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {filteredDeals.map((deal) => (
                 <DealCard
                   key={deal.id}
