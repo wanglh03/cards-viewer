@@ -49,33 +49,40 @@ type BankOption = {
   regionLabel: string;
   issuanceRegion: string;
   province: string;
-  national: boolean;
 };
 
 type BankRegionOption = { value: string; label: string };
+
+function bankGroup(tag: string) {
+  if (tag === "state") return 0;
+  if (tag === "stock") return 1;
+  if (tag === "foreign") return 2;
+  return 3;
+}
 
 function buildBankOptions(cards: Card[]): BankOption[] {
   const options = new Map<string, BankOption>();
   cards.forEach((card) => {
     const value = getIssuerValue(card);
     if (!value || options.has(value)) return;
-    const national = card.bankTag === "state" || card.bankTag === "stock";
+    const tag = card.bankTag || "";
     const province = card.province || "";
     const label = card.bankNativeName || card.issuer || value;
-    const selectLabel =
-      card.region === "CN" && !national
-        ? `(${province || "其他"})${label}`
-        : label;
+    const local =
+      card.region === "CN" &&
+      tag !== "state" &&
+      tag !== "stock" &&
+      tag !== "foreign";
+    const selectLabel = local ? `(${province || "其他"})${label}` : label;
     options.set(value, {
       value,
       label,
       selectLabel,
-      tag: card.bankTag || "",
+      tag,
       regionKey: card.region || "OTHER",
       regionLabel: DEAL_REGION_LABELS[card.region] || card.region || "其他",
       issuanceRegion: card.region,
       province,
-      national,
     });
   });
   return [...options.values()];
@@ -703,13 +710,15 @@ function DealEditor({
     const entries = banks
       .filter((bank) => bank.regionKey === bankRegion)
       .sort((a, b) => {
-        if (a.national !== b.national) return a.national ? -1 : 1;
-        if (a.national)
-          return a.label.localeCompare(b.label, "zh-CN");
-        return (
-          a.province.localeCompare(b.province, "zh-CN") ||
-          a.label.localeCompare(b.label, "zh-CN")
-        );
+        const groupDiff = bankGroup(a.tag) - bankGroup(b.tag);
+        if (groupDiff) return groupDiff;
+        if (bankGroup(a.tag) === 3) {
+          return (
+            a.province.localeCompare(b.province, "zh-CN") ||
+            a.label.localeCompare(b.label, "zh-CN")
+          );
+        }
+        return a.label.localeCompare(b.label, "zh-CN");
       });
     if (form.bank && !entries.some((entry) => entry.value === form.bank)) {
       entries.unshift({
@@ -721,7 +730,6 @@ function DealEditor({
         regionLabel: "",
         issuanceRegion: form.cardIssuanceRegions[0] || "",
         province: "",
-        national: false,
       });
     }
     return entries;
