@@ -980,7 +980,6 @@ function DealEditor({
       role="dialog"
       aria-modal="true"
       aria-label={deal ? "编辑活动" : "新增活动"}
-      onClick={onCancel}
     >
       <form
         className="modal-panel max-h-[94dvh] w-full max-w-4xl overflow-y-auto rounded-t-2xl border border-line bg-surface p-5 shadow-panel sm:rounded-2xl sm:p-6"
