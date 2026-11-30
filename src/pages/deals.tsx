@@ -335,7 +335,7 @@ export function DealsPage({ path }: { path: string }) {
               text={
                 deals.length
                   ? "没有符合筛选条件的活动。"
-                  : "暂无活动，解锁编辑后可以添加。"
+                  : "暂无活动。请先访问 /auth 解锁编辑，再添加活动。"
               }
             />
           )}
