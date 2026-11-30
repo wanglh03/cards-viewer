@@ -269,7 +269,7 @@ export function DealsPage({ path }: { path: string }) {
       setDeals((current) => current.filter((item) => item.id !== deal.id));
       if (detailId === deal.id) {
         history.pushState(null, "", "/deals");
-        window.dispatchEvent(new Event("cards-viewer:location-change"));
+        window.dispatchEvent(new PopStateEvent("popstate"));
       }
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "删除失败。");
@@ -453,15 +453,25 @@ function DealCard({
   const expired = isPastDeadline(deal.deadline);
   return (
     <article
-      className={`panel relative p-5 transition hover:border-accent/60 ${
+      className={`panel relative cursor-pointer p-5 transition hover:border-accent/60 ${
         expired ? "opacity-65" : ""
       }`}
+      role="link"
+      tabIndex={0}
+      aria-label={`查看活动：${deal.title}`}
+      onClick={(event) => {
+        if ((event.target as Element).closest("a,button")) return;
+        history.pushState(null, "", `/deals/${deal.id}`);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || event.target !== event.currentTarget)
+          return;
+        event.preventDefault();
+        history.pushState(null, "", `/deals/${deal.id}`);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }}
     >
-      <a
-        className="absolute inset-0 z-0 rounded-xl"
-        href={`/deals/${deal.id}`}
-        aria-label={`查看活动：${deal.title}`}
-      />
       <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
