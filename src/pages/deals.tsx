@@ -1169,27 +1169,6 @@ function DealEditor({
                 外站横版图片地址，建议比例 5:2。
               </p>
             </div>
-
-            <label className="block text-sm font-semibold">
-              活动跳转地址
-              <input
-                className="control mt-1.5"
-                value={form.url}
-                onChange={(event) => update("url", event.target.value)}
-                placeholder="https://… 或 /docs/…"
-              />
-            </label>
-
-            <label className="block text-sm font-semibold">
-              活动描述
-              <textarea
-                className="control mt-1.5 min-h-28 py-2"
-                value={form.description}
-                onChange={(event) => update("description", event.target.value)}
-                maxLength={5000}
-                placeholder="活动细则、适用条件等"
-              />
-            </label>
           </section>
 
           <section className="grid content-start gap-3">
@@ -1281,6 +1260,27 @@ function DealEditor({
                 </div>
               )}
             </div>
+
+            <label className="block text-sm font-semibold">
+              活动跳转地址
+              <input
+                className="control mt-1"
+                value={form.url}
+                onChange={(event) => update("url", event.target.value)}
+                placeholder="https://… 或 /docs/…"
+              />
+            </label>
+
+            <label className="block text-sm font-semibold">
+              活动描述
+              <textarea
+                className="control mt-1 min-h-24 py-2"
+                value={form.description}
+                onChange={(event) => update("description", event.target.value)}
+                maxLength={5000}
+                placeholder="活动细则、适用条件等"
+              />
+            </label>
           </section>
         </div>
 
