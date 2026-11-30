@@ -158,18 +158,6 @@ function DealIssuer({
     const logoSrc = deal.bankLogoUrl || bankLogoUrl || "";
     return (
       <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
-        <span className="inline-flex min-w-0 items-center gap-1.5">
-          {logoSrc && (
-            <SmartImage
-              src={logoSrc}
-              alt=""
-              className="size-5 shrink-0"
-              imgClassName="size-full object-contain"
-              spinnerSize={10}
-            />
-          )}
-          <span>{deal.bankName || deal.bank}</span>
-        </span>
         {deal.organizations.length > 0 && (
           <span className="inline-flex items-center gap-1">
             {deal.organizations.map((organization) =>
@@ -186,6 +174,18 @@ function DealIssuer({
             )}
           </span>
         )}
+        <span className="inline-flex min-w-0 items-center gap-1.5">
+          {logoSrc && (
+            <SmartImage
+              src={logoSrc}
+              alt=""
+              className="size-5 shrink-0"
+              imgClassName="size-full object-contain"
+              spinnerSize={10}
+            />
+          )}
+          <span>{deal.bankName || deal.bank}</span>
+        </span>
       </span>
     );
   }
