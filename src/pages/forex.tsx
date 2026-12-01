@@ -1,5 +1,12 @@
-import { ExternalLink, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRightLeft, ExternalLink, RefreshCw } from "lucide-react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { PageHeading, Shell } from "../components/Shell";
 import { Spinner } from "../components/ui";
 
@@ -138,11 +145,37 @@ function bestValue(
   return higherIsBetter ? Math.max(...values) : Math.min(...values);
 }
 
+function discountedCibRate(rate: ForexRate): ForexRate | null {
+  const buy = rateNumber(rate.spotBuy);
+  const sell = rateNumber(rate.spotSell);
+  if (buy === null || sell === null) return null;
+  const mid = (buy + sell) / 2;
+  return {
+    ...rate,
+    name: `${rate.name}（点差五折）`,
+    spotBuy: (mid - (mid - buy) / 2).toFixed(4).replace(/\.?0+$/, ""),
+    spotSell: (mid + (sell - mid) / 2).toFixed(4).replace(/\.?0+$/, ""),
+    cashBuy: "",
+    cashSell: "",
+  };
+}
+
+function formatAmount(value: number, digits = 2) {
+  return value.toLocaleString("zh-CN", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
 export function ForexPage({ path = "/forex" }: { path?: string }) {
   const [data, setData] = useState<ForexPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [countdown, setCountdown] = useState(60);
+  const [calcDirection, setCalcDirection] = useState<"settle" | "sell">(
+    "settle",
+  );
+  const [calcAmount, setCalcAmount] = useState("1000");
   const busyRef = useRef(false);
 
   const load = useCallback(async () => {
@@ -227,6 +260,25 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const selectedName =
     selectedRates.find(Boolean)?.name || selected || "外汇";
   const selectedCode = selected || "—";
+  const cibRate = banks?.cib?.rates.find((rate) => rate.code === selected);
+  const promoRate = cibRate ? discountedCibRate(cibRate) : null;
+  const calcRate = promoRate
+    ? rateNumber(
+        calcDirection === "settle" ? promoRate.spotBuy : promoRate.spotSell,
+      )
+    : null;
+  const calcAmountNumber = Number.parseFloat(calcAmount);
+  const calcResult =
+    calcRate !== null &&
+    Number.isFinite(calcAmountNumber) &&
+    calcAmountNumber >= 0
+      ? calcDirection === "settle"
+        ? (calcAmountNumber * calcRate) / 100
+        : (calcAmountNumber / calcRate) * 100
+      : null;
+  const calcInputCurrency = calcDirection === "settle" ? selectedCode : "CNY";
+  const calcOutputCurrency =
+    calcDirection === "settle" ? "CNY" : selectedCode;
 
   function currencyName(code: string) {
     for (const bank of BANKS) {
@@ -323,7 +375,8 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           <span>正在获取各家银行牌价…</span>
         </div>
       ) : data ? (
-        <section className="panel mt-3 overflow-hidden">
+        <>
+          <section className="panel mt-3 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] border-collapse text-sm">
               <thead>
@@ -344,58 +397,92 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                   const bankData = banks?.[bank.key];
                   const rate = selectedRates[bankIndex];
                   return (
-                    <tr
-                      key={bank.key}
-                      className="border-b border-line/70 last:border-0"
-                    >
-                      <td className="px-4 py-4">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-ink">
-                            {bank.label}
-                          </span>
-                          <a
-                            className="text-muted transition hover:text-accent"
-                            href={bank.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label={`打开${bank.label}官网牌价`}
-                          >
-                            <ExternalLink size={13} />
-                          </a>
-                        </div>
-                        <p className="mt-1 text-xs text-muted">
-                          {bankData?.updatedAt
-                            ? `公布：${bankData.updatedAt}`
-                            : "暂无数据"}
-                        </p>
-                      </td>
-                      {RATE_COLUMNS.map((column) => {
-                        const best = bestValue(
-                          selectedRates,
-                          column.key,
-                          column.higherIsBetter,
-                        );
-                        const value = rate ? rateNumber(rate[column.key]) : null;
-                        const isBest = value !== null && best === value;
-                        return (
-                          <td
-                            key={column.key}
-                            className={`px-4 py-4 text-right font-mono ${
-                              isBest
-                                ? "bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                : ""
-                            }`}
-                          >
-                            <span>{rate ? formatRate(rate[column.key]) : "—"}</span>
-                            {isBest && (
-                              <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
-                                较优
+                    <Fragment key={bank.key}>
+                      <tr className="border-b border-line/70 last:border-0">
+                        <td className="px-4 py-4">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-ink">
+                              {bank.label}
+                            </span>
+                            <a
+                              className="text-muted transition hover:text-accent"
+                              href={bank.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`打开${bank.label}官网牌价`}
+                            >
+                              <ExternalLink size={13} />
+                            </a>
+                          </div>
+                          <p className="mt-1 text-xs text-muted">
+                            {bankData?.updatedAt
+                              ? `公布：${bankData.updatedAt}`
+                              : "暂无数据"}
+                          </p>
+                        </td>
+                        {RATE_COLUMNS.map((column) => {
+                          const best = bestValue(
+                            selectedRates,
+                            column.key,
+                            column.higherIsBetter,
+                          );
+                          const value = rate
+                            ? rateNumber(rate[column.key])
+                            : null;
+                          const isBest = value !== null && best === value;
+                          return (
+                            <td
+                              key={column.key}
+                              className={`px-4 py-4 text-right font-mono ${
+                                isBest
+                                  ? "bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                  : ""
+                              }`}
+                            >
+                              <span>
+                                {rate ? formatRate(rate[column.key]) : "—"}
                               </span>
-                            )}
+                              {isBest && (
+                                <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
+                                  较优
+                                </span>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      {bank.key === "cib" && promoRate && (
+                        <tr className="border-b border-line/70 bg-amber-50/50 dark:bg-amber-950/20">
+                          <td className="px-4 py-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-ink">
+                                兴业银行
+                              </span>
+                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                                （点差五折）
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs text-muted">
+                              {banks?.cib?.updatedAt
+                                ? `公布：${banks?.cib?.updatedAt}`
+                                : ""}
+                            </p>
                           </td>
-                        );
-                      })}
-                    </tr>
+                          <td className="px-4 py-4 text-right font-mono font-bold text-amber-800 dark:text-amber-300">
+                            {promoRate.spotBuy}
+                          </td>
+                          <td className="px-4 py-4 text-right font-mono font-bold text-amber-800 dark:text-amber-300">
+                            {promoRate.spotSell}
+                          </td>
+                          <td className="px-4 py-4 text-right font-mono text-muted">
+                            —
+                          </td>
+                          <td className="px-4 py-4 text-right font-mono text-muted">
+                            —
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -408,6 +495,105 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             <span>实际成交价以各银行网点为准。</span>
           </div>
         </section>
+        {promoRate ? (
+          <section className="panel mt-3 p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-ink">结售汇计算</h2>
+                <p className="mt-1 text-xs text-muted">
+                  按兴业银行点差五折优惠价估算，金额可自定义。
+                </p>
+              </div>
+              <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-bold text-accent-ink">
+                {selectedCode} · {selectedName}
+              </span>
+            </div>
+
+            <div className="mt-4 grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+              <div>
+                <div className="flex gap-1 rounded-lg bg-soft p-1 text-sm font-semibold">
+                  <button
+                    type="button"
+                    className={`flex-1 rounded-md px-3 py-2 transition ${
+                      calcDirection === "settle"
+                        ? "bg-surface text-ink shadow-sm"
+                        : "text-muted"
+                    }`}
+                    onClick={() => setCalcDirection("settle")}
+                    aria-pressed={calcDirection === "settle"}
+                  >
+                    结汇
+                  </button>
+                  <button
+                    type="button"
+                    className={`flex-1 rounded-md px-3 py-2 transition ${
+                      calcDirection === "sell"
+                        ? "bg-surface text-ink shadow-sm"
+                        : "text-muted"
+                    }`}
+                    onClick={() => setCalcDirection("sell")}
+                    aria-pressed={calcDirection === "sell"}
+                  >
+                    售汇
+                  </button>
+                </div>
+                <label className="mt-3 block text-xs font-semibold text-muted">
+                  金额（{calcInputCurrency}）
+                  <input
+                    className="control mt-1.5 text-base"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={calcAmount}
+                    onChange={(event) => setCalcAmount(event.target.value)}
+                    aria-label={`结售汇金额（${calcInputCurrency}）`}
+                  />
+                </label>
+              </div>
+
+              <div className="flex items-center justify-center md:pb-1">
+                <button
+                  type="button"
+                  className="quiet-button min-h-10"
+                  onClick={() =>
+                    setCalcDirection((direction) =>
+                      direction === "settle" ? "sell" : "settle",
+                    )
+                  }
+                  aria-label="交换两侧货币"
+                >
+                  <ArrowRightLeft size={15} />
+                  交换
+                </button>
+              </div>
+
+              <div className="rounded-xl bg-soft p-4">
+                <p className="text-xs font-semibold text-muted">可兑换</p>
+                <p className="mt-1 break-words font-mono text-2xl font-bold text-ink">
+                  {calcResult !== null ? formatAmount(calcResult) : "—"}
+                  <span className="ml-1 text-sm font-semibold text-muted">
+                    {calcOutputCurrency}
+                  </span>
+                </p>
+                <p className="mt-2 text-xs text-muted">
+                  {calcDirection === "settle"
+                    ? `1 ${selectedCode} = ${calcRate !== null ? (calcRate / 100).toFixed(4) : "—"} CNY`
+                    : `1 CNY = ${calcRate !== null ? (100 / calcRate).toFixed(4) : "—"} ${selectedCode}`}
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs text-muted">
+              结汇：外币换人民币，按优惠现汇买入价；售汇：人民币换外币，按优惠现汇卖出价。结果仅供参考。
+            </p>
+          </section>
+        ) : (
+          <section className="panel mt-3 p-4 text-sm text-muted sm:p-5">
+            当前货币暂无兴业银行优惠牌价，无法计算。
+          </section>
+        )}
+        </>
       ) : null}
     </Shell>
   );
