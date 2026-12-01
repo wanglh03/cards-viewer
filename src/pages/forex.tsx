@@ -538,13 +538,18 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       let bestSell: { bank: string; value: number } | null = null;
       let name = code;
       for (const bank of ORDERED_BANKS) {
-        const rate = banks?.[bank.key]?.rates.find(
+        const rawRate = banks?.[bank.key]?.rates.find(
           (item) => item.code === code,
         );
+        if (!rawRate) continue;
+        const rate =
+          bank.key === "cib" ? discountedCibRate(rawRate) : rawRate;
         if (!rate) continue;
         name = rate.name || name;
         const buy = rateNumber(rate.spotBuy);
-        const sell = rateNumber(rate.spotSell);
+        const sell = rateNumber(
+          bank.key === "cib" ? rate.cashSell : rate.spotSell,
+        );
         if (buy !== null && (!bestBuy || buy > bestBuy.value)) {
           bestBuy = { bank: bank.label, value: buy };
         }

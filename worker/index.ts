@@ -905,12 +905,31 @@ async function fetchAbcForexFrom(endpoint: string): Promise<ForexBank> {
     };
   };
   const table = Array.isArray(payload.Data?.Table) ? payload.Data.Table : [];
+  const dated = table.map((row) => ({
+    row,
+    published: Date.parse(String(row.PublishTime || "")),
+  }));
+  const latest = dated.reduce(
+    (value, item) =>
+      Number.isFinite(item.published) && item.published > value
+        ? item.published
+        : value,
+    0,
+  );
   const rates: ForexRate[] = [];
   let updatedAt = "";
-  for (const row of table) {
+  for (const { row, published } of dated) {
     const rawName = String(row.CurrName || "");
     const code = rawName.match(/\(([A-Z]{3})\)/)?.[1] || "";
     if (!code) continue;
+    // ABC keeps old exotic-currency quotes in the same table with 2022
+    // publish times; mixing them with today's quotes causes false alerts.
+    if (
+      latest > 0 &&
+      (!Number.isFinite(published) || latest - published > 7 * 86_400_000)
+    ) {
+      continue;
+    }
     if (!updatedAt) updatedAt = String(row.PublishTime || "");
     rates.push({
       name: rawName.replace(/\(.*\)/, "").trim() || CURRENCY_NAMES[code] || code,
