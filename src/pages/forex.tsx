@@ -898,9 +898,14 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                 imgClassName="size-full object-contain"
                                 spinnerSize={10}
                               />
-                              <span className="min-w-0 break-words font-semibold text-ink">
+                              <a
+                                className="min-w-0 break-words font-semibold text-ink transition hover:text-accent hover:underline"
+                                href={bank.url}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
                                 {bank.label}
-                              </span>
+                              </a>
                               {isPromo && (
                                 <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
                                   五折
