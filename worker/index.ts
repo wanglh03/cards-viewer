@@ -503,6 +503,8 @@ const PSBC_FOREX_API =
   "https://s.psbc.com/portal/PsbcService/foreignexchange/curr?callback=cb";
 const HUISHANG_FOREX_PAGE =
   "https://hxsh.hsbank.com.cn:20200/qy/page/forerate/forerate.jsp";
+const HUAXING_FOREX_API =
+  "https://www.ghbank.com.cn/product/findForeignExchangeList";
 const KYLC_FOREX_BASE = "https://www.kylc.com/bank/rmbfx";
 
 const KYLC_FOREX_BANKS: Record<
@@ -1155,7 +1157,58 @@ async function fetchHuishangForex(): Promise<ForexBank> {
 }
 
 async function fetchHuaxingForex(): Promise<ForexBank> {
-  throw new Error("华兴银行牌价接口暂未接入");
+  const body = new URLSearchParams({
+    oldCcy: "",
+    startTime: "",
+    endTime: "",
+    rateType: "CTR",
+    beginNo: "0",
+    upOrDown: "1",
+    pageSize: "50",
+  });
+  const response = await fetchWithTimeout(HUAXING_FOREX_API, {
+    method: "POST",
+    headers: {
+      accept: "application/json",
+      "content-type": "application/x-www-form-urlencoded",
+      origin: "https://www.ghbank.com.cn",
+      referer: "https://www.ghbank.com.cn/bank-product/",
+      systemID: "NMB",
+      srcSystemID: "NMB",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+    body,
+  });
+  if (!response.ok) throw new Error(`华兴银行牌价请求失败（${response.status}）`);
+  const payload = (await response.json()) as {
+    success?: string;
+    list?: Record<string, unknown>[];
+  };
+  const rows = Array.isArray(payload.list) ? payload.list : [];
+  const rates: ForexRate[] = [];
+  let updatedAt = "";
+  for (const row of rows) {
+    const code = String(row.crcycd || "");
+    if (!/^[A-Z]{3}$/.test(code) || code === "CNY") continue;
+    if (!updatedAt) {
+      const date = String(row.efctdt || "");
+      const time = String(row.efTime || "");
+      if (/^\d{8}$/.test(date)) {
+        updatedAt = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)} ${time}`;
+      }
+    }
+    rates.push({
+      name: CURRENCY_NAMES[code] || String(row.ccyname || code),
+      code,
+      unit: "100.00",
+      spotBuy: normalizeRate(row.exbypr, 1),
+      spotSell: normalizeRate(row.exslpr, 1),
+      cashBuy: normalizeRate(row.csbypr, 1),
+      cashSell: normalizeRate(row.csslpr, 1),
+    });
+  }
+  if (!rates.length) throw new Error("华兴银行暂未返回牌价数据");
+  return { source: "广东华兴银行外汇牌价", updatedAt, rates };
 }
 
 async function fetchKylcForex(key: string): Promise<ForexBank> {
@@ -1249,6 +1302,7 @@ async function handleForexApi(
       ["bocom", "交通银行", fetchBocomForex],
       ["psbc", "邮储银行", fetchPsbcForex],
       ["hsbank", "徽商银行", fetchHuishangForex],
+      ["huaxing", "华兴银行", fetchHuaxingForex],
       ["cmb", "招商银行", () => fetchKylcForex("cmb")],
       ["hfbank", "恒丰银行", () => fetchKylcForex("hfbank")],
       ["hxb", "华夏银行", () => fetchKylcForex("hxb")],
