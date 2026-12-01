@@ -530,6 +530,8 @@ const KYLC_FOREX_BANKS: Record<
   czb: { code: "czb", label: "浙商银行" },
   hfbank: { code: "hfbank", label: "恒丰银行" },
   klb: { code: "klb", label: "昆仑银行" },
+  pab: { code: "pab", label: "平安银行" },
+  cgb: { code: "cgb", label: "广发银行" },
 };
 const FOREX_CACHE_URL = "https://cards-viewer.internal/api/forex";
 const FOREX_CACHE_SECONDS = 55;
@@ -705,7 +707,9 @@ type BankKey =
   | "citic"
   | "czcb"
   | "klb"
-  | "dongguan";
+  | "dongguan"
+  | "pab"
+  | "cgb";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -1517,6 +1521,8 @@ async function handleForexApi(
       ["czb", "浙商银行", () => fetchKylcForex("czb")],
       ["cmbc", "中国民生银行", () => fetchKylcForex("cmbc")],
       ["citic", "中信银行", () => fetchKylcForex("citic")],
+      ["pab", "平安银行", () => fetchKylcForex("pab")],
+      ["cgb", "广发银行", () => fetchKylcForex("cgb")],
     ];
     const results = await Promise.allSettled(
       fetchers.map(([, , fetcher]) => fetcher()),

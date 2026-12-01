@@ -48,7 +48,9 @@ type BankKey =
   | "citic"
   | "czcb"
   | "klb"
-  | "dongguan";
+  | "dongguan"
+  | "pab"
+  | "cgb";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -167,6 +169,20 @@ const BANKS: {
     tag: "stock",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中信银行.png",
     url: "https://www.kylc.com/bank/rmbfx/b-citic.html",
+  },
+  {
+    key: "pab",
+    label: "平安银行",
+    tag: "stock",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/平安银行.svg",
+    url: "https://bank.pingan.com.cn/m/bces-foex/outwardremit/exchange/price/index.html",
+  },
+  {
+    key: "cgb",
+    label: "广发银行",
+    tag: "stock",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/广发银行.svg",
+    url: "https://www.cgbchina.com.cn/gws-web/main/index/index.html?pageCode=PC200003002&checkFactor=640f3c489f67f0a847d17cb2efaee6",
   },
   {
     key: "cbhb",
@@ -532,6 +548,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       sellBank: string;
       sellPrice: number;
       spread: number;
+      ratio: number;
     }[] = [];
     codes.forEach((code) => {
       let bestBuy: { bank: string; value: number } | null = null;
@@ -558,6 +575,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
         }
       }
       if (bestBuy && bestSell && bestSell.value < bestBuy.value) {
+        const spread = bestBuy.value - bestSell.value;
+        const ratio = spread / bestSell.value;
+        if (ratio < 0.01) continue;
         alerts.push({
           code,
           name,
@@ -565,7 +585,8 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           buyPrice: bestBuy.value,
           sellBank: bestSell.bank,
           sellPrice: bestSell.value,
-          spread: bestBuy.value - bestSell.value,
+          spread,
+          ratio,
         });
       }
     });
@@ -852,14 +873,14 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 onClick={() => setViewMode("bugs")}
                 aria-pressed={viewMode === "bugs"}
               >
-                BUG预警
+                投机倒把
               </button>
             </div>
             <span className="text-xs text-muted">
               {viewMode === "price"
                 ? "每列按价格排序，同价时间较新在前"
                 : viewMode === "bugs"
-                  ? "仅展示卖出价低于买入价的异常组合"
+                  ? "仅展示卖出价低于买入价且比例 ≥1% 的组合"
                   : "同一货币下对比各银行"}
             </span>
           </div>
@@ -985,9 +1006,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             <section className="panel mt-3 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
                 <div>
-                  <h3 className="text-sm font-bold text-ink">BUG预警</h3>
+                  <h3 className="text-sm font-bold text-ink">投机倒把</h3>
                   <p className="mt-0.5 text-xs text-muted">
-                    跨银行同币种现汇：卖出价低于买入价时显示
+                    跨银行同币种现汇：卖出价低于买入价且比例 ≥1%
                   </p>
                 </div>
                 <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
@@ -996,7 +1017,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               </div>
               {bugAlerts.length ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[620px] border-collapse text-sm">
+                  <table className="w-full min-w-[720px] border-collapse text-sm">
                     <thead>
                       <tr className="border-b border-line bg-soft/60 text-xs text-muted">
                         <th className="px-4 py-3 text-left font-semibold">货币</th>
@@ -1005,6 +1026,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                         <th className="px-4 py-3 text-left font-semibold">卖出银行</th>
                         <th className="px-4 py-3 text-right font-semibold">卖出价</th>
                         <th className="px-4 py-3 text-right font-semibold">价差</th>
+                        <th className="px-4 py-3 text-right font-semibold">比例</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1030,6 +1052,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                           <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300">
                             +{alert.spread.toFixed(4).replace(/\.?0+$/, "")}
                           </td>
+                          <td className="px-4 py-3 text-right font-mono font-bold text-ink">
+                            {(alert.ratio * 100).toFixed(2)}%
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1037,7 +1062,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 </div>
               ) : (
                 <div className="px-4 py-10 text-center text-sm text-muted">
-                  当前没有卖出价低于买入价的组合。
+                  当前没有卖出价低于买入价且比例 ≥1% 的组合。
                 </div>
               )}
             </section>
