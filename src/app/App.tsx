@@ -90,7 +90,8 @@ export function App() {
   else if (path === "/luhn") page = <LuhnPage />;
   else if (path === "/interest") page = <InterestPage />;
   else if (path === "/withdrawal") page = <WithdrawalPage />;
-  else if (path === "/forex") page = <ForexPage />;
+  else if (path === "/forex" || /^\/forex\/[a-z]{3}$/i.test(path))
+    page = <ForexPage path={path} />;
   else if (path === "/my") page = <MyPage />;
   else if (path === "/myissuers") page = <MyIssuersPage title="我的发行方" />;
   else if (path === "/credit") page = <PersonalRoute kind="credit" />;

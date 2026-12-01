@@ -490,10 +490,51 @@ const CIB_FOREX_PAGE =
   "https://personalbank.cib.com.cn/pers/main/pubinfo/ifxQuotationQuery.do";
 const CIB_FOREX_LIST =
   "https://personalbank.cib.com.cn/pers/main/pubinfo/ifxQuotationQuery/list";
+const BOC_FOREX_PAGE = "https://www.boc.cn/sourcedb/whpj/";
 const FOREX_CACHE_URL = "https://cards-viewer.internal/api/forex";
 const FOREX_CACHE_SECONDS = 55;
 const BROWSER_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+
+const BOC_CURRENCY_CODES: Record<string, string> = {
+  美元: "USD",
+  港币: "HKD",
+  欧元: "EUR",
+  日元: "JPY",
+  英镑: "GBP",
+  澳大利亚元: "AUD",
+  加拿大元: "CAD",
+  新加坡元: "SGD",
+  瑞士法郎: "CHF",
+  新西兰元: "NZD",
+  泰国铢: "THB",
+  韩国元: "KRW",
+  澳门元: "MOP",
+  新台币: "TWD",
+  阿联酋迪拉姆: "AED",
+  墨西哥比索: "MXN",
+  瑞典克朗: "SEK",
+  挪威克朗: "NOK",
+  丹麦克朗: "DKK",
+  菲律宾比索: "PHP",
+  卢布: "RUB",
+  印度卢比: "INR",
+  印尼卢比: "IDR",
+  林吉特: "MYR",
+  越南盾: "VND",
+  南非兰特: "ZAR",
+  巴西雷亚尔: "BRL",
+  土耳其里拉: "TRY",
+  沙特里亚尔: "SAR",
+  波兰兹罗提: "PLN",
+  捷克克朗: "CZK",
+  匈牙利福林: "HUF",
+  以色列谢克尔: "ILS",
+  科威特第纳尔: "KWD",
+  卡塔尔里亚尔: "QAR",
+  阿曼里亚尔: "OMR",
+  巴林第纳尔: "BHD",
+};
 
 type ForexRate = {
   name: string;
@@ -505,12 +546,21 @@ type ForexRate = {
   cashSell: string;
 };
 
-type ForexPayload = {
+type ForexBank = {
   source: string;
   updatedAt: string;
-  fetchedAt: string;
   rates: ForexRate[];
 };
+
+type ForexPayload = {
+  fetchedAt: string;
+  banks: {
+    cib: ForexBank | null;
+    boc: ForexBank | null;
+  };
+  errors: string[];
+};
+
 
 function responseCookies(headers: Headers): string[] {
   const withCookies = headers as Headers & {
@@ -530,7 +580,7 @@ function cookieHeader(cookies: string[]): string {
     .join("; ");
 }
 
-async function fetchCibForex(): Promise<ForexPayload> {
+async function fetchCibForex(): Promise<ForexBank> {
   const pageResponse = await fetch(CIB_FOREX_PAGE, {
     headers: {
       accept: "text/html,application/xhtml+xml",
@@ -595,7 +645,71 @@ async function fetchCibForex(): Promise<ForexPayload> {
   return {
     source: "兴业银行人民币对外币牌价",
     updatedAt,
-    fetchedAt: new Date().toISOString(),
+    rates,
+  };
+}
+
+function htmlText(value: string) {
+  return value
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function fetchBocForex(): Promise<ForexBank> {
+  const response = await fetch(BOC_FOREX_PAGE, {
+    headers: {
+      accept: "text/html,application/xhtml+xml",
+      "accept-language": "zh-CN,zh;q=0.9",
+      referer: "https://www.boc.cn/",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+    redirect: "follow",
+  });
+  if (!response.ok) {
+    throw new Error(`中国银行牌价页面请求失败（${response.status}）`);
+  }
+
+  const html = await response.text();
+  const rows = [
+    ...html.matchAll(
+      /<tr[^>]*data-currency=['"]([^'"]+)['"][^>]*>([\s\S]*?)<\/tr>/gi,
+    ),
+  ];
+  let updatedAt = "";
+  const rates: ForexRate[] = [];
+  for (const row of rows) {
+    const cells = [
+      ...row[2].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi),
+    ].map((cell) => htmlText(cell[1]));
+    if (cells.length < 8) continue;
+    const name = cells[0];
+    const code = BOC_CURRENCY_CODES[name];
+    if (!code) continue;
+    const published = cells[6].includes(":")
+      ? cells[6]
+      : `${cells[6]} ${cells[7]}`.trim();
+    if (!updatedAt) updatedAt = published;
+    rates.push({
+      name,
+      code,
+      unit: "100.00",
+      spotBuy: cells[1],
+      spotSell: cells[3],
+      cashBuy: cells[2],
+      cashSell: cells[4],
+    });
+  }
+
+  if (!rates.length) {
+    throw new Error("中国银行暂未返回牌价数据");
+  }
+
+  return {
+    source: "中国银行外汇牌价",
+    updatedAt,
     rates,
   };
 }
@@ -623,7 +737,37 @@ async function handleForexApi(
   }
 
   try {
-    const payload = await fetchCibForex();
+    const [cibResult, bocResult] = await Promise.allSettled([
+      fetchCibForex(),
+      fetchBocForex(),
+    ]);
+    const errors: string[] = [];
+    const cib =
+      cibResult.status === "fulfilled" ? cibResult.value : null;
+    const boc =
+      bocResult.status === "fulfilled" ? bocResult.value : null;
+    if (cibResult.status === "rejected") {
+      errors.push(
+        cibResult.reason instanceof Error
+          ? cibResult.reason.message
+          : "兴业银行牌价获取失败",
+      );
+    }
+    if (bocResult.status === "rejected") {
+      errors.push(
+        bocResult.reason instanceof Error
+          ? bocResult.reason.message
+          : "中国银行牌价获取失败",
+      );
+    }
+    if (!cib && !boc) {
+      throw new Error(errors.join("；") || "外汇牌价获取失败，请稍后重试。");
+    }
+    const payload: ForexPayload = {
+      fetchedAt: new Date().toISOString(),
+      banks: { cib, boc },
+      errors,
+    };
     const response = new Response(JSON.stringify(payload), {
       headers: {
         ...Object.fromEntries(corsHeaders()),
