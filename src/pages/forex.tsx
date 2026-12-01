@@ -34,7 +34,21 @@ type BankKey =
   | "ccb"
   | "bocom"
   | "psbc"
-  | "huaxing";
+  | "hsbank"
+  | "huaxing"
+  | "cmb"
+  | "cbhb"
+  | "hfbank"
+  | "hxb"
+  | "spdb"
+  | "ceb"
+  | "shengjing"
+  | "czb"
+  | "cmbc"
+  | "citic"
+  | "czcb"
+  | "klb"
+  | "dongguan";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -99,11 +113,109 @@ const BANKS: {
     url: "https://www.cib.com.cn/cn/homepage/FinServ/Info/foreign.html",
   },
   {
+    key: "cmb",
+    label: "招商银行",
+    tag: "stock",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/招商银行.svg",
+    url: "https://fx.cmbchina.com/hq/",
+  },
+  {
+    key: "hfbank",
+    label: "恒丰银行",
+    tag: "stock",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/恒丰银行.svg",
+    url: "https://www.hfbank.com.cn/bjfw/hqzx/whpj/index.shtml",
+  },
+  {
+    key: "hxb",
+    label: "华夏银行",
+    tag: "stock",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/华夏银行.svg",
+    url: "https://psbank.hxb.com.cn/gateway/forexquote.jsp",
+  },
+  {
+    key: "spdb",
+    label: "上海浦东发展银行",
+    tag: "stock",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/上海浦东发展银行.svg",
+    url: "https://www.spdb.com.cn/wh_pj/index.shtml",
+  },
+  {
+    key: "ceb",
+    label: "中国光大银行",
+    tag: "stock",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国光大银行.jpg",
+    url: "https://www.cebbank.com/site/ygzx/whpj/index.html?page=1",
+  },
+  {
+    key: "czb",
+    label: "浙商银行",
+    tag: "stock",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/浙商银行.ico",
+    url: "https://perbank.czbank.com/PERBANK/Trans",
+  },
+  {
+    key: "cmbc",
+    label: "中国民生银行",
+    tag: "stock",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国民生银行.ico",
+    url: "https://www.kylc.com/bank/rmbfx/b-cmbc.html",
+  },
+  {
+    key: "citic",
+    label: "中信银行",
+    tag: "stock",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中信银行.png",
+    url: "https://www.kylc.com/bank/rmbfx/b-citic.html",
+  },
+  {
+    key: "cbhb",
+    label: "渤海银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/渤海银行.svg",
+    url: "https://www.cbhb.com.cn/cbhbank/jrgj/whpj/index.shtml",
+  },
+  {
+    key: "shengjing",
+    label: "盛京银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/盛京银行.svg",
+    url: "https://www.shengjingbank.com.cn/sjyh/bjfw/whpj/index.shtml",
+  },
+  {
+    key: "czcb",
+    label: "浙江稠州商业银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/浙江稠州商业银行.svg",
+    url: "https://www.czcb.com.cn/czcb/khfw/whpj/index.html",
+  },
+  {
+    key: "klb",
+    label: "昆仑银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/昆仑银行.png",
+    url: "https://www.klb.cn/kunlbank/490032/index.html",
+  },
+  {
+    key: "dongguan",
+    label: "东莞银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/东莞银行.svg",
+    url: "https://www.dongguanbank.cn/site/lcgj/hlb/jqhl/index.html",
+  },
+  {
+    key: "hsbank",
+    label: "徽商银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/徽商银行.svg",
+    url: "https://hxsh.hsbank.com.cn:20200/qy/page/forerate/forerate.jsp",
+  },
+  {
     key: "huaxing",
     label: "广东华兴银行",
     tag: "city",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/广东华兴银行.svg",
-    url: "https://hxsh.hsbank.com.cn:20200/qy/page/forerate/forerate.jsp",
+    url: "https://www.ghbank.com.cn/bank-product/#/customerService/exchangeRate",
   },
 ];
 
@@ -115,9 +227,11 @@ const BANK_TAG_ORDER: Record<(typeof BANKS)[number]["tag"], number> = {
   foreign: 4,
 };
 
-const ORDERED_BANKS = [...BANKS].sort(
-  (a, b) => BANK_TAG_ORDER[a.tag] - BANK_TAG_ORDER[b.tag],
-);
+const ORDERED_BANKS = [...BANKS].sort((a, b) => {
+  if (a.key === "cib") return -1;
+  if (b.key === "cib") return 1;
+  return BANK_TAG_ORDER[a.tag] - BANK_TAG_ORDER[b.tag];
+});
 
 const CURRENCY_PRIORITY = [
   "USD",
@@ -267,7 +381,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   );
   const [leftAmount, setLeftAmount] = useState("1000");
   const [rightAmount, setRightAmount] = useState("");
-  const [viewMode, setViewMode] = useState<"banks" | "price">("banks");
+  const [viewMode, setViewMode] = useState<"banks" | "price" | "bugs">(
+    "banks",
+  );
   const [changedCells, setChangedCells] = useState<Set<string>>(new Set());
   const [pulse, setPulse] = useState(0);
   const previousRatesRef = useRef<Map<string, string>>(new Map());
@@ -388,6 +504,58 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       }),
   );
   const priceRowCount = Math.max(0, ...priceColumns.map((items) => items.length));
+
+  const bugAlerts = useMemo(() => {
+    const codes = new Set<string>();
+    for (const bank of ORDERED_BANKS) {
+      for (const rate of banks?.[bank.key]?.rates || []) {
+        codes.add(rate.code);
+      }
+    }
+    const alerts: {
+      code: string;
+      name: string;
+      buyBank: string;
+      buyPrice: number;
+      sellBank: string;
+      sellPrice: number;
+      spread: number;
+    }[] = [];
+    codes.forEach((code) => {
+      let bestBuy: { bank: string; value: number } | null = null;
+      let bestSell: { bank: string; value: number } | null = null;
+      let name = code;
+      for (const bank of ORDERED_BANKS) {
+        const rate = banks?.[bank.key]?.rates.find(
+          (item) => item.code === code,
+        );
+        if (!rate) continue;
+        name = rate.name || name;
+        const buy = rateNumber(rate.spotBuy);
+        const sell = rateNumber(rate.spotSell);
+        if (buy !== null && (!bestBuy || buy > bestBuy.value)) {
+          bestBuy = { bank: bank.label, value: buy };
+        }
+        if (sell !== null && (!bestSell || sell < bestSell.value)) {
+          bestSell = { bank: bank.label, value: sell };
+        }
+      }
+      if (bestBuy && bestSell && bestSell.value < bestBuy.value) {
+        alerts.push({
+          code,
+          name,
+          buyBank: bestBuy.bank,
+          buyPrice: bestBuy.value,
+          sellBank: bestSell.bank,
+          sellPrice: bestSell.value,
+          spread: bestBuy.value - bestSell.value,
+        });
+      }
+    });
+    return alerts.sort((a, b) => b.spread - a.spread);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
 
   useEffect(() => {
     previousRatesRef.current = new Map();
@@ -657,31 +825,64 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               >
                 按价格查看
               </button>
+              <button
+                type="button"
+                className={`rounded-full px-3 py-1.5 transition ${
+                  viewMode === "bugs"
+                    ? "bg-surface text-ink shadow-sm"
+                    : "text-muted"
+                }`}
+                onClick={() => setViewMode("bugs")}
+                aria-pressed={viewMode === "bugs"}
+              >
+                BUG预警
+              </button>
             </div>
             <span className="text-xs text-muted">
               {viewMode === "price"
-                ? "每列按价格最优排序"
-                : "同一货币下对比八家银行"}
+                ? "每列按价格最优排序，同价时间较新在前"
+                : viewMode === "bugs"
+                  ? "仅展示卖出价低于买入价的异常组合"
+                  : "同一货币下对比各银行"}
             </span>
           </div>
 
           {viewMode === "banks" ? (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[680px] table-fixed border-collapse text-sm">
+                <table className="w-full min-w-[520px] table-fixed border-collapse text-sm sm:min-w-[680px]">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
                       <th className="w-[150px] px-4 py-3 text-left font-semibold">
                         银行
                       </th>
-                      {RATE_COLUMNS.map((column) => (
-                        <th
-                          key={column.key}
-                          className="px-4 py-3 text-right font-semibold"
-                        >
-                          {column.label}
-                        </th>
-                      ))}
+                      {RATE_COLUMNS.map((column) => {
+                        const cash =
+                          column.key === "cashBuy" ||
+                          column.key === "cashSell";
+                        return (
+                          <th
+                            key={column.key}
+                            className={`px-4 py-3 text-right font-semibold ${
+                              cash ? "hidden sm:table-cell" : ""
+                            }`}
+                          >
+                            {column.key === "spotBuy" ? (
+                              <>
+                                <span className="sm:hidden">银行买入</span>
+                                <span className="hidden sm:inline">现汇买入</span>
+                              </>
+                            ) : column.key === "spotSell" ? (
+                              <>
+                                <span className="sm:hidden">银行卖出</span>
+                                <span className="hidden sm:inline">现汇卖出</span>
+                              </>
+                            ) : (
+                              column.label
+                            )}
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
                   <tbody>
@@ -746,6 +947,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                               <td
                                 key={column.key}
                                 className={`px-4 py-4 text-right font-mono ${
+                                  column.key === "cashBuy" ||
+                                  column.key === "cashSell"
+                                    ? "hidden sm:table-cell"
+                                    : ""
+                                } ${
                                   isBest
                                     ? "bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                                     : ""
@@ -777,6 +983,66 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 </span>
                 <span>实际成交价以各银行网点为准。</span>
               </div>
+            </section>
+          ) : viewMode === "bugs" ? (
+            <section className="panel mt-3 overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+                <div>
+                  <h3 className="text-sm font-bold text-ink">BUG预警</h3>
+                  <p className="mt-0.5 text-xs text-muted">
+                    跨银行同币种现汇：卖出价低于买入价时显示
+                  </p>
+                </div>
+                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                  {bugAlerts.length} 条
+                </span>
+              </div>
+              {bugAlerts.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[620px] border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-line bg-soft/60 text-xs text-muted">
+                        <th className="px-4 py-3 text-left font-semibold">货币</th>
+                        <th className="px-4 py-3 text-left font-semibold">买入银行</th>
+                        <th className="px-4 py-3 text-right font-semibold">买入价</th>
+                        <th className="px-4 py-3 text-left font-semibold">卖出银行</th>
+                        <th className="px-4 py-3 text-right font-semibold">卖出价</th>
+                        <th className="px-4 py-3 text-right font-semibold">价差</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bugAlerts.map((alert) => (
+                        <tr
+                          key={`${alert.code}-${alert.buyBank}-${alert.sellBank}`}
+                          className="border-b border-line/70 last:border-0"
+                        >
+                          <td className="px-4 py-3 font-semibold text-ink">
+                            {alert.name}
+                            <span className="ml-1 font-mono text-xs text-muted">
+                              {alert.code}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-muted">{alert.buyBank}</td>
+                          <td className="px-4 py-3 text-right font-mono">
+                            {alert.buyPrice.toFixed(4).replace(/\.?0+$/, "")}
+                          </td>
+                          <td className="px-4 py-3 text-muted">{alert.sellBank}</td>
+                          <td className="px-4 py-3 text-right font-mono">
+                            {alert.sellPrice.toFixed(4).replace(/\.?0+$/, "")}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                            +{alert.spread.toFixed(4).replace(/\.?0+$/, "")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="px-4 py-10 text-center text-sm text-muted">
+                  当前没有卖出价低于买入价的组合。
+                </div>
+              )}
             </section>
           ) : (
             <section className="panel mt-3 overflow-hidden">

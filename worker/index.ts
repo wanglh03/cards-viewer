@@ -501,8 +501,24 @@ const BOCOM_FOREX_API =
   "https://www.bankcomm.com/SITE/queryExchangeResult.do";
 const PSBC_FOREX_API =
   "https://s.psbc.com/portal/PsbcService/foreignexchange/curr?callback=cb";
-const HUAXING_FOREX_PAGE =
+const HUISHANG_FOREX_PAGE =
   "https://hxsh.hsbank.com.cn:20200/qy/page/forerate/forerate.jsp";
+const KYLC_FOREX_BASE = "https://www.kylc.com/bank/rmbfx";
+
+const KYLC_FOREX_BANKS: Record<
+  string,
+  { code: string; label: string }
+> = {
+  cmb: { code: "cmb", label: "招商银行" },
+  ceb: { code: "ceb", label: "中国光大银行" },
+  hxb: { code: "hxb", label: "华夏银行" },
+  spdb: { code: "spdb", label: "上海浦东发展银行" },
+  citic: { code: "citic", label: "中信银行" },
+  cmbc: { code: "cmbc", label: "中国民生银行" },
+  czb: { code: "czb", label: "浙商银行" },
+  hfbank: { code: "hfbank", label: "恒丰银行" },
+  klb: { code: "klb", label: "昆仑银行" },
+};
 const FOREX_CACHE_URL = "https://cards-viewer.internal/api/forex";
 const FOREX_CACHE_SECONDS = 55;
 const BROWSER_USER_AGENT =
@@ -661,7 +677,21 @@ type BankKey =
   | "ccb"
   | "bocom"
   | "psbc"
-  | "huaxing";
+  | "hsbank"
+  | "huaxing"
+  | "cmb"
+  | "cbhb"
+  | "hfbank"
+  | "hxb"
+  | "spdb"
+  | "ceb"
+  | "shengjing"
+  | "czb"
+  | "cmbc"
+  | "citic"
+  | "czcb"
+  | "klb"
+  | "dongguan";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -1080,8 +1110,8 @@ async function fetchPsbcForex(): Promise<ForexBank> {
   return { source: "中国邮政储蓄银行外汇牌价", updatedAt, rates };
 }
 
-async function fetchHuaxingForex(): Promise<ForexBank> {
-  const response = await fetchWithTimeout(HUAXING_FOREX_PAGE, {
+async function fetchHuishangForex(): Promise<ForexBank> {
+  const response = await fetchWithTimeout(HUISHANG_FOREX_PAGE, {
     headers: {
       accept: "text/html,application/xhtml+xml",
       "accept-language": "zh-CN,zh;q=0.9",
@@ -1089,7 +1119,7 @@ async function fetchHuaxingForex(): Promise<ForexBank> {
       "user-agent": BROWSER_USER_AGENT,
     },
   });
-  if (!response.ok) throw new Error(`华兴银行牌价请求失败（${response.status}）`);
+  if (!response.ok) throw new Error(`徽商银行牌价请求失败（${response.status}）`);
   const html = await response.text();
   const updatedAt =
     html.match(
@@ -1120,8 +1150,71 @@ async function fetchHuaxingForex(): Promise<ForexBank> {
       cashSell: spotSell,
     });
   }
-  if (!rates.length) throw new Error("华兴银行暂未返回牌价数据");
-  return { source: "广东华兴银行外汇牌价", updatedAt, rates };
+  if (!rates.length) throw new Error("徽商银行暂未返回牌价数据");
+  return { source: "徽商银行外汇牌价", updatedAt, rates };
+}
+
+async function fetchHuaxingForex(): Promise<ForexBank> {
+  throw new Error("华兴银行牌价接口暂未接入");
+}
+
+async function fetchKylcForex(key: string): Promise<ForexBank> {
+  const meta = KYLC_FOREX_BANKS[key];
+  if (!meta) throw new Error("未配置该银行牌价源");
+  const response = await fetchWithTimeout(
+    `${KYLC_FOREX_BASE}/b-${meta.code}.html`,
+    {
+      headers: {
+        accept: "text/html,application/xhtml+xml",
+        "accept-language": "zh-CN,zh;q=0.9",
+        referer: "https://www.kylc.com/",
+        "user-agent": BROWSER_USER_AGENT,
+      },
+    },
+  );
+  if (!response.ok) throw new Error(`${meta.label}牌价请求失败（${response.status}）`);
+  const html = await response.text();
+  const rates: ForexRate[] = [];
+  let updatedAt = "";
+  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+  const year = new Date().getFullYear();
+  for (const row of rows) {
+    if (!row[1].includes("bank-currency-cell")) continue;
+    const name = row[1].match(
+      /bank-currency-cell[^>]*>([\s\S]*?)<\/td>/i,
+    )?.[1];
+    if (!name) continue;
+    const currencyName = htmlText(name);
+    const code = BOC_CURRENCY_CODES[currencyName] || "";
+    if (!code) continue;
+    const values = [...row[1].matchAll(
+      /bank-rate-value[^>]*>([\s\S]*?)<\/td>/gi,
+    )].map((cell) => normalizeRate(htmlText(cell[1]), 1));
+    if (values.length < 4) continue;
+    const dateText = htmlText(
+      row[1].match(/bank-date-cell[^>]*>([\s\S]*?)<\/td>/i)?.[1] || "",
+    );
+    if (!updatedAt && dateText) {
+      const parsed = dateText.match(
+        /^(?:(\d{4})-)?(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})/,
+      );
+      if (parsed) {
+        const dateYear = parsed[1] || String(year);
+        updatedAt = `${dateYear}-${parsed[2].padStart(2, "0")}-${parsed[3].padStart(2, "0")} ${parsed[4].padStart(2, "0")}:${parsed[5]}:00`;
+      }
+    }
+    rates.push({
+      name: CURRENCY_NAMES[code] || currencyName,
+      code,
+      unit: "100.00",
+      spotBuy: values[0],
+      cashBuy: values[1],
+      spotSell: values[2],
+      cashSell: values[3],
+    });
+  }
+  if (!rates.length) throw new Error(`${meta.label}暂未返回牌价数据`);
+  return { source: `${meta.label}外汇牌价`, updatedAt, rates };
 }
 
 async function handleForexApi(
@@ -1155,7 +1248,16 @@ async function handleForexApi(
       ["ccb", "建设银行", fetchCcbForex],
       ["bocom", "交通银行", fetchBocomForex],
       ["psbc", "邮储银行", fetchPsbcForex],
-      ["huaxing", "华兴银行", fetchHuaxingForex],
+      ["hsbank", "徽商银行", fetchHuishangForex],
+      ["cmb", "招商银行", () => fetchKylcForex("cmb")],
+      ["hfbank", "恒丰银行", () => fetchKylcForex("hfbank")],
+      ["hxb", "华夏银行", () => fetchKylcForex("hxb")],
+      ["spdb", "上海浦东发展银行", () => fetchKylcForex("spdb")],
+      ["ceb", "中国光大银行", () => fetchKylcForex("ceb")],
+      ["czb", "浙商银行", () => fetchKylcForex("czb")],
+      ["cmbc", "中国民生银行", () => fetchKylcForex("cmbc")],
+      ["citic", "中信银行", () => fetchKylcForex("citic")],
+      ["klb", "昆仑银行", () => fetchKylcForex("klb")],
     ];
     const results = await Promise.allSettled(
       fetchers.map(([, , fetcher]) => fetcher()),
