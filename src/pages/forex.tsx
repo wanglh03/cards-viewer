@@ -942,16 +942,31 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           : "购汇"
         : "兑换";
   const convertLeft = (value: number) =>
-    calcFactor === null ? "" : (value * calcFactor).toFixed(2);
+    calcFactor === null
+      ? ""
+      : (calcDirection === "ltr"
+          ? value * calcFactor
+          : value / calcFactor
+        ).toFixed(2);
   const convertRight = (value: number) =>
-    calcFactor === null ? "" : (value / calcFactor).toFixed(2);
+    calcFactor === null
+      ? ""
+      : (calcDirection === "ltr"
+          ? value / calcFactor
+          : value * calcFactor
+        ).toFixed(2);
 
   useEffect(() => {
     if (calcFactor === null || !Number.isFinite(leftAmountNumber)) {
       setRightAmount("");
       return;
     }
-    setRightAmount((leftAmountNumber * calcFactor).toFixed(2));
+    setRightAmount(
+      (calcDirection === "ltr"
+        ? leftAmountNumber * calcFactor
+        : leftAmountNumber / calcFactor
+      ).toFixed(2),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leftCurrency, rightCurrency, calcDirection, calcFactor]);
 
