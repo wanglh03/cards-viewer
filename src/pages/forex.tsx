@@ -892,10 +892,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           {viewMode === "banks" ? (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[420px] table-fixed border-collapse text-sm sm:min-w-[520px]">
+                <table className="w-full min-w-[520px] table-fixed border-collapse text-sm sm:min-w-[760px]">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
-                      <th className="w-[150px] px-4 py-3 text-left font-semibold">
+                      <th className="w-[210px] px-3 py-3 text-left font-semibold sm:w-[300px] sm:px-4">
                         银行
                       </th>
                       {TABLE_COLUMNS.map((column) => (
@@ -919,7 +919,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                               : ""
                           }`}
                         >
-                          <td className="px-4 py-4">
+                          <td className="px-3 py-4 sm:px-4">
                             <div className="flex min-w-0 items-center gap-2">
                               <SmartImage
                                 src={bank.logoUrl}
