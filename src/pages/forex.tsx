@@ -26,7 +26,15 @@ type ForexBank = {
   rates: ForexRate[];
 };
 
-type BankKey = "cib" | "boc" | "abc" | "icbc" | "ccb" | "bocom" | "psbc";
+type BankKey =
+  | "cib"
+  | "boc"
+  | "abc"
+  | "icbc"
+  | "ccb"
+  | "bocom"
+  | "psbc"
+  | "huaxing";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -81,6 +89,12 @@ const BANKS: {
     label: "中国邮政储蓄银行",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国邮政储蓄银行.svg",
     url: "https://www.psbc.com/cn/common/bjfw/whpjcx/",
+  },
+  {
+    key: "huaxing",
+    label: "广东华兴银行",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/广东华兴银行.svg",
+    url: "https://hxsh.hsbank.com.cn:20200/qy/page/forerate/forerate.jsp",
   },
 ];
 
@@ -195,6 +209,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const [leftAmount, setLeftAmount] = useState("1000");
   const [rightAmount, setRightAmount] = useState("");
   const [viewMode, setViewMode] = useState<"banks" | "price">("banks");
+  const [changedCells, setChangedCells] = useState<Set<string>>(new Set());
+  const [pulse, setPulse] = useState(0);
+  const previousRatesRef = useRef<Map<string, string>>(new Map());
   const busyRef = useRef(false);
 
   const load = useCallback(async () => {
@@ -305,6 +322,37 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       ),
   );
   const priceRowCount = Math.max(0, ...priceColumns.map((items) => items.length));
+
+  useEffect(() => {
+    previousRatesRef.current = new Map();
+    setChangedCells(new Set());
+  }, [selected]);
+
+  useEffect(() => {
+    if (!data) return;
+    const next = new Map<string, string>();
+    for (const row of bankRows) {
+      for (const column of RATE_COLUMNS) {
+        next.set(
+          `${row.bank.key}:${column.key}`,
+          row.rate?.[column.key] || "",
+        );
+      }
+    }
+    const previous = previousRatesRef.current;
+    const changed = new Set<string>();
+    if (previous.size) {
+      next.forEach((value, key) => {
+        const oldValue = previous.get(key);
+        if (oldValue !== undefined && oldValue !== value) changed.add(key);
+      });
+    }
+    previousRatesRef.current = next;
+    setChangedCells(changed);
+    if (changed.size) setPulse((value) => value + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
   const calcRate = promoRate
     ? rateNumber(
         calcDirection === "purchase"
@@ -547,7 +595,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             <span className="text-xs text-muted">
               {viewMode === "price"
                 ? "每列按价格最优排序"
-                : "同一货币下对比七家银行"}
+                : "同一货币下对比八家银行"}
             </span>
           </div>
 
@@ -622,6 +670,8 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                               ? rateNumber(rate[column.key])
                               : null;
                             const isBest = value !== null && best === value;
+                            const cellKey = `${bank.key}:${column.key}`;
+                            const changed = changedCells.has(cellKey);
                             return (
                               <td
                                 key={column.key}
@@ -631,7 +681,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                     : ""
                                 }`}
                               >
-                                <span>
+                                <span
+                                  key={changed ? `changed-${pulse}` : "value"}
+                                  className={changed ? "rate-changed" : ""}
+                                >
                                   {rate ? formatRate(rate[column.key]) : "—"}
                                 </span>
                                 {isBest && (
@@ -680,6 +733,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                         {priceColumns.map((items, columnIndex) => {
                           const item = items[rank];
                           const column = RATE_COLUMNS[columnIndex];
+                          const changed = item
+                            ? changedCells.has(
+                                `${item.row.bank.key}:${column.key}`,
+                              )
+                            : false;
                           return (
                             <td
                               key={column.key}
@@ -709,7 +767,18 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                     )}
                                   </div>
                                   <div className="flex items-center justify-between gap-1">
-                                    <span className="font-mono font-bold text-ink">
+                                    <span
+                                      key={
+                                        changed
+                                          ? `changed-${pulse}`
+                                          : "value"
+                                      }
+                                      className={
+                                        changed
+                                          ? "rate-changed font-mono font-bold text-ink"
+                                          : "font-mono font-bold text-ink"
+                                      }
+                                    >
                                       {formatRate(
                                         item.row.rate?.[column.key] || "",
                                       )}
