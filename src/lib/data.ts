@@ -335,9 +335,10 @@ export function highestTier(tiers: string[]) {
 
 export function tierAccentClass(tiers: string | string[]) {
   const highest = highestTier(Array.isArray(tiers) ? tiers : [tiers]);
+  const normalized = highest.replace(/\s+(Business|Corporate)$/i, "");
   return (
     Object.entries(tierAccentTiers).find(([, values]) =>
-      values.includes(highest),
+      values.includes(normalized),
     )?.[0] || "tier-accent-none"
   );
 }
