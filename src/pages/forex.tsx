@@ -649,13 +649,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
-  const calcRate = promoRate
-    ? rateNumber(
-        calcDirection === "purchase"
-          ? promoRate.cashSell
-          : promoRate.spotBuy,
-      )
-    : null;
+  const bestBuyRate = bestValue(displayRates, "spotBuy", true);
+  const bestSellRate = bestValue(displayRates, "spotSell", false);
+  const calcRate =
+    calcDirection === "purchase" ? bestSellRate : bestBuyRate;
   const leftAmountNumber = Number.parseFloat(leftAmount);
   const calcLeftCurrency = "CNY";
   const calcRightCurrency = selectedCode;
@@ -669,7 +666,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     // Recalculate only when the currency or direction changes; editing the
     // left field is handled directly by updateLeft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, calcDirection, promoRate?.spotBuy, promoRate?.spotSell]);
+  }, [selected, calcDirection, calcRate]);
 
   function updateLeftAmount(value: string) {
     setLeftAmount(value);
@@ -753,7 +750,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               <div>
                 <h2 className="text-base font-bold text-ink">结售汇计算</h2>
                 <p className="mt-1 text-xs text-muted">
-                  按兴业银行点差五折优惠价，两侧金额均可修改。
+                  按当前货币各银行最优价，两侧金额均可修改。
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -852,11 +849,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
 
             <p className="mt-3 text-xs text-muted">
               购汇：人民币换外币（CNY → {selectedCode}）；结汇：外币换人民币（{selectedCode} → CNY）。
-              箭头切换方向，购汇按现钞卖出价五折、结汇按现汇买入价五折估算。
+              箭头切换方向，购汇按最低卖出价、结汇按最高买入价估算。
             </p>
-            {!promoRate && (
+            {calcRate === null && (
               <p className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                当前货币暂无兴业银行优惠牌价，选择其他货币后可计算。
+                当前货币暂无可用牌价。
               </p>
             )}
           </section>
