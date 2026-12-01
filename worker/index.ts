@@ -511,6 +511,8 @@ const BOHAI_FOREX_PAGE =
   "https://www.cbhb.com.cn/cbhbank/apply/whpj/whpj.shtml";
 const KUNLUN_FOREX_API =
   "https://www.klb.cn/eportal/ui?moduleId=f890654976aa4948842a46bbbfc82758&struts.portlet.mode=view&struts.portlet.action=/portlet/whpjj!getWHPJList.action";
+const CZCB_FOREX_API =
+  "https://www.czcb.com.cn/eportal/ui?moduleId=a01f56dab7da4b97ae2509c155c7e6b4&pageId=851f19b310a145ceaf4f82318aff6eb2&portal.url=/portlet/whpj!queryData.portlet";
 const KYLC_FOREX_BASE = "https://www.kylc.com/bank/rmbfx";
 
 const KYLC_FOREX_BANKS: Record<
@@ -1236,6 +1238,49 @@ async function fetchHuaxingForex(): Promise<ForexBank> {
   return { source: "广东华兴银行外汇牌价", updatedAt, rates };
 }
 
+async function fetchCzcbForex(): Promise<ForexBank> {
+  const response = await fetchWithTimeout(CZCB_FOREX_API, {
+    method: "POST",
+    headers: {
+      accept: "application/json, text/javascript, */*; q=0.01",
+      "accept-language": "zh-CN,zh;q=0.9",
+      "content-type": "application/x-www-form-urlencoded; charset=UTF-8",
+      origin: "https://www.czcb.com.cn",
+      referer: "https://www.czcb.com.cn/czcb/khfw/whpj/index.html",
+      "x-requested-with": "XMLHttpRequest",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+    body: "pageNo=1&pageSize=50&curCodePair=",
+  });
+  if (!response.ok) throw new Error(`稠州银行牌价请求失败（${response.status}）`);
+  const payload = (await response.json()) as {
+    result?: Record<string, unknown>[];
+  };
+  const rows = Array.isArray(payload.result) ? payload.result : [];
+  const rates: ForexRate[] = [];
+  let updatedAt = "";
+  for (const row of rows) {
+    const code = String(row.curCodePair || "").match(/\(([A-Z]{3})\)/)?.[1] || "";
+    if (!code) continue;
+    const unit = String(row.unit || "100");
+    if (!updatedAt) {
+      const created = String(row.ctreateDate || "");
+      if (created) updatedAt = created;
+    }
+    rates.push({
+      name: CURRENCY_NAMES[code] || code,
+      code,
+      unit: "100.00",
+      spotBuy: normalizeRate(row.exchBid, unit),
+      spotSell: normalizeRate(row.exchOffer, unit),
+      cashBuy: normalizeRate(row.cashBid, unit),
+      cashSell: normalizeRate(row.cashOffer, unit),
+    });
+  }
+  if (!rates.length) throw new Error("稠州银行暂未返回牌价数据");
+  return { source: "浙江稠州商业银行外汇牌价", updatedAt, rates };
+}
+
 async function fetchBohaiForex(): Promise<ForexBank> {
   const response = await fetchWithTimeout(BOHAI_FOREX_PAGE, {
     headers: {
@@ -1462,7 +1507,7 @@ async function handleForexApi(
       ["ceb", "中国光大银行", () => fetchKylcForex("ceb")],
       ["shengjing", "盛京银行", fetchShengjingForex],
       ["cbhb", "渤海银行", fetchBohaiForex],
-      ["klb", "昆仑银行", fetchKunlunForex],
+      ["czcb", "浙江稠州商业银行", fetchCzcbForex],
       ["czb", "浙商银行", () => fetchKylcForex("czb")],
       ["cmbc", "中国民生银行", () => fetchKylcForex("cmbc")],
       ["citic", "中信银行", () => fetchKylcForex("citic")],
