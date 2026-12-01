@@ -45,58 +45,79 @@ type ForexPayload = {
 const BANKS: {
   key: BankKey;
   label: string;
+  tag: "state" | "stock" | "city" | "rural" | "foreign";
   logoUrl: string;
   url: string;
 }[] = [
   {
-    key: "cib",
-    label: "兴业银行",
-    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/兴业银行.svg",
-    url: "https://www.cib.com.cn/cn/homepage/FinServ/Info/foreign.html",
-  },
-  {
     key: "boc",
     label: "中国银行",
+    tag: "state",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国银行.svg",
     url: "https://www.boc.cn/sourcedb/whpj/",
   },
   {
     key: "abc",
     label: "中国农业银行",
+    tag: "state",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国农业银行.ico",
     url: "https://ewealth.abchina.com/ForeignExchange/ListPrice/",
   },
   {
     key: "icbc",
     label: "中国工商银行",
+    tag: "state",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国工商银行.png",
     url: "https://www.icbc.com.cn/ICBC/%E9%87%91%E8%9E%8D%E4%BF%A1%E6%81%AF/%E8%A1%8C%E6%83%85%E6%95%B0%E6%8D%AE/%E4%BA%BA%E6%B0%91%E5%B8%81%E5%8D%B3%E6%9C%9F%E5%A4%96%E6%B1%87%E7%89%8C%E4%BB%B7/",
   },
   {
     key: "ccb",
     label: "中国建设银行",
+    tag: "state",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国建设银行.svg",
     url: "https://wealth.ccb.com/chn/forex/exchange-quotations.shtml",
   },
   {
     key: "bocom",
     label: "交通银行",
+    tag: "state",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/交通银行.svg",
     url: "https://www.bankcomm.com/BankCommSite/shtml/jyjr/cn/7158/7161/8091/list.shtml",
   },
   {
     key: "psbc",
     label: "中国邮政储蓄银行",
+    tag: "state",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国邮政储蓄银行.svg",
     url: "https://www.psbc.com/cn/common/bjfw/whpjcx/",
   },
   {
+    key: "cib",
+    label: "兴业银行",
+    tag: "stock",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/兴业银行.svg",
+    url: "https://www.cib.com.cn/cn/homepage/FinServ/Info/foreign.html",
+  },
+  {
     key: "huaxing",
     label: "广东华兴银行",
+    tag: "city",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/广东华兴银行.svg",
     url: "https://hxsh.hsbank.com.cn:20200/qy/page/forerate/forerate.jsp",
   },
 ];
+
+const BANK_TAG_ORDER: Record<(typeof BANKS)[number]["tag"], number> = {
+  state: 0,
+  stock: 1,
+  city: 2,
+  rural: 3,
+  foreign: 4,
+};
+
+const ORDERED_BANKS = [...BANKS].sort(
+  (a, b) => BANK_TAG_ORDER[a.tag] - BANK_TAG_ORDER[b.tag],
+);
 
 const CURRENCY_PRIORITY = [
   "USD",
@@ -182,6 +203,12 @@ function formatBankTime(value: string) {
 
 function timeOnly(value: string) {
   return formatBankTime(value).split(" ")[1] || "";
+}
+
+function timeValue(value: string) {
+  const normalized = formatBankTime(value).replace(" ", "T");
+  const timestamp = Date.parse(normalized);
+  return Number.isFinite(timestamp) ? timestamp : 0;
 }
 
 function bestValue(
@@ -321,7 +348,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   }, [path, selected]);
 
   const banks = data?.banks;
-  const selectedRates = BANKS.map((bank) => {
+  const selectedRates = ORDERED_BANKS.map((bank) => {
     const bankData = banks?.[bank.key];
     return bankData?.rates.find((rate) => rate.code === selected);
   });
@@ -331,9 +358,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const cibRate = banks?.cib?.rates.find((rate) => rate.code === selected);
   const promoRate = cibRate ? discountedCibRate(cibRate) : null;
   const displayRates = selectedRates.map((rate, index) =>
-    BANKS[index].key === "cib" && promoRate ? promoRate : rate,
+    ORDERED_BANKS[index].key === "cib" && promoRate ? promoRate : rate,
   );
-  const bankRows = BANKS.map((bank, index) => ({
+  const bankRows = ORDERED_BANKS.map((bank, index) => ({
     bank,
     bankData: banks?.[bank.key],
     rate: displayRates[index],
@@ -349,9 +376,16 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
         (item): item is { row: (typeof bankRows)[number]; value: number } =>
           item.value !== null,
       )
-      .sort((a, b) =>
-        column.higherIsBetter ? b.value - a.value : a.value - b.value,
-      ),
+      .sort((a, b) => {
+        const priceDiff = column.higherIsBetter
+          ? b.value - a.value
+          : a.value - b.value;
+        if (priceDiff !== 0) return priceDiff;
+        return (
+          timeValue(b.row.bankData?.updatedAt || "") -
+          timeValue(a.row.bankData?.updatedAt || "")
+        );
+      }),
   );
   const priceRowCount = Math.max(0, ...priceColumns.map((items) => items.length));
 
@@ -428,7 +462,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   }
 
   function currencyName(code: string) {
-    for (const bank of BANKS) {
+    for (const bank of ORDERED_BANKS) {
       const name = banks?.[bank.key]?.rates.find(
         (rate) => rate.code === code,
       )?.name;
@@ -507,11 +541,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             </div>
 
             <div className="mt-3 grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-              <div className="rounded-xl border border-line p-3">
+              <div className="min-w-0 rounded-xl border border-line p-3">
                 <p className="text-xs font-semibold text-muted">金额</p>
                 <div className="mt-1 flex items-center gap-2">
                   <input
-                    className="min-w-0 flex-1 bg-transparent font-mono text-2xl font-bold text-ink outline-none"
+                    className="min-w-0 flex-1 bg-transparent font-mono text-xl font-bold text-ink outline-none sm:text-2xl"
                     type="number"
                     min="0"
                     step="0.01"
@@ -554,11 +588,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 </button>
               </div>
 
-              <div className="rounded-xl bg-soft p-3">
+              <div className="min-w-0 rounded-xl bg-soft p-3">
                 <p className="text-xs font-semibold text-muted">金额</p>
                 <div className="mt-1 flex items-center gap-2">
                   <input
-                    className="min-w-0 flex-1 bg-transparent font-mono text-2xl font-bold text-ink outline-none disabled:opacity-50"
+                    className="min-w-0 flex-1 bg-transparent font-mono text-xl font-bold text-ink outline-none disabled:opacity-50 sm:text-2xl"
                     type="number"
                     min="0"
                     step="0.01"
@@ -571,14 +605,14 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                     aria-label={`金额（${calcRightCurrency}）`}
                   />
                   <select
-                    className="max-w-24 shrink-0 rounded bg-surface px-1.5 py-1 text-xs font-bold text-ink outline-none"
+                    className="w-[7.5rem] max-w-[42%] shrink-0 rounded bg-surface px-1.5 py-1 text-xs font-bold text-ink outline-none"
                     value={selected}
                     onChange={(event) => selectCurrency(event.target.value)}
                     aria-label="选择货币"
                   >
                     {options.map((code) => (
                       <option key={code} value={code}>
-                        {code}
+                        {code} · {currencyName(code)}
                       </option>
                     ))}
                   </select>
@@ -634,10 +668,12 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           {viewMode === "banks" ? (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] border-collapse text-sm">
+                <table className="w-full min-w-[680px] table-fixed border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
-                      <th className="px-4 py-3 text-left font-semibold">银行</th>
+                      <th className="w-[150px] px-4 py-3 text-left font-semibold">
+                        银行
+                      </th>
                       {RATE_COLUMNS.map((column) => (
                         <th
                           key={column.key}
@@ -668,12 +704,12 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                 imgClassName="size-full object-contain"
                                 spinnerSize={10}
                               />
-                              <span className="font-semibold text-ink">
+                              <span className="min-w-0 break-words font-semibold text-ink">
                                 {bank.label}
                               </span>
                               {isPromo && (
                                 <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
-                                  （点差五折）
+                                  五折
                                 </span>
                               )}
                               <a
@@ -688,7 +724,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             </div>
                             <p className="mt-1 text-xs text-muted">
                               {bankData?.updatedAt
-                                ? `公布：${formatBankTime(bankData.updatedAt)}`
+                                ? formatBankTime(bankData.updatedAt)
                                 : bankData
                                   ? "已更新"
                                   : "暂无数据"}
@@ -745,7 +781,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           ) : (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
+                <table className="w-full min-w-[640px] table-fixed border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
                       {RATE_COLUMNS.map((column) => (
