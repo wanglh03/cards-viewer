@@ -1,6 +1,7 @@
 export type Card = {
   id: string;
   binOverlay?: string;
+  binOverlays?: string[];
   name: string;
   issuer: string;
   bankKey: string;

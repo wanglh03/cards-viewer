@@ -10,6 +10,7 @@ import { Shell } from "../components/Shell";
 import { SmartImage } from "../components/SmartImage";
 import { Loading, SearchField, SegmentedControl } from "../components/ui";
 import {
+  cardBinOverlays,
   cardRegionName,
   compareCards,
   formatBin,
@@ -67,6 +68,7 @@ function cardMatchesSearch(card: Card, query: string) {
       typeLabels[card.type],
       card.bin,
       card.binOverlay,
+      ...(card.binOverlays || []),
       card.status,
       statusLabels[card.status || ""],
       card.region,
@@ -318,6 +320,7 @@ function WalletSearchResult({
   const status = card.status || "inactive";
   const statusLabel = statusLabels[status] || "未激活";
   const length = card.length || (card.organization === "AMEX" ? "15" : "16");
+  const overlays = cardBinOverlays(card);
   return (
     <button
       type="button"
@@ -359,13 +362,16 @@ function WalletSearchResult({
           {card.tier && <span>{card.tier}</span>}
           {card.organization && <span>{card.organization}</span>}
         </span>
-        {(card.binOverlay || card.virtual) && (
+        {(overlays.length || card.virtual) && (
           <span className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-bold">
-            {card.binOverlay && (
-              <span className="text-[#9a6731] dark:text-[#e0b070]">
-                {card.binOverlay}
+            {overlays.map((overlay) => (
+              <span
+                key={overlay}
+                className="text-[#9a6731] dark:text-[#e0b070]"
+              >
+                {overlay}
               </span>
-            )}
+            ))}
             {card.virtual && (
               <span className="text-blue-700 dark:text-blue-300">虚拟卡</span>
             )}
@@ -377,7 +383,7 @@ function WalletSearchResult({
 }
 
 function WalletDetailView({ card, onBack }: { card: Card; onBack: () => void }) {
-  const binOverlay = card.binOverlay || "";
+  const binOverlays = cardBinOverlays(card);
   const status = card.status || "inactive";
   const statusLabel = statusLabels[status] || "未激活";
   const [viewer, setViewer] = useState(false);
@@ -472,7 +478,14 @@ function WalletDetailView({ card, onBack }: { card: Card; onBack: () => void }) 
             >
               {statusLabel}
             </span>
-            {binOverlay && <span className="text-[#9a6731] dark:text-[#e0b070]">{binOverlay}</span>}
+            {binOverlays.map((overlay) => (
+              <span
+                key={overlay}
+                className="text-[#9a6731] dark:text-[#e0b070]"
+              >
+                {overlay}
+              </span>
+            ))}
             {card.virtual && (
               <span className="text-blue-700 dark:text-blue-300">虚拟卡</span>
             )}

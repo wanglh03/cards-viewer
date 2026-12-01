@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Card } from "../lib/types";
 import {
+  cardBinOverlays,
   cardRegionName,
   formatBin,
   statusLabels,
@@ -230,7 +231,7 @@ export function CardModal({
   const status = showPersonalDetails
     ? statusLabels[card.status || ""] || card.status || ""
     : "";
-  const overlay = card.binOverlay || "";
+  const overlays = cardBinOverlays(card);
   const parentName = card.bankParentName || card.bankParent || "";
   const showParent = Boolean(parentName && parentName !== card.issuer);
   const showParentLogo =
@@ -288,7 +289,7 @@ export function CardModal({
             >
               {card.name}
             </h2>
-            {(overlay ||
+            {(overlays.length ||
               status ||
               (showPersonalDetails &&
                 (card.virtual || card.acquired || card.branch))) && (
@@ -298,7 +299,14 @@ export function CardModal({
                     {status}
                   </span>
                 )}
-                {overlay && <span className="text-[#9a6731] dark:text-[#e0b070]">{overlay}</span>}
+                {overlays.map((overlay) => (
+                  <span
+                    key={overlay}
+                    className="text-[#9a6731] dark:text-[#e0b070]"
+                  >
+                    {overlay}
+                  </span>
+                ))}
                 {showPersonalDetails && card.virtual && (
                   <span className="text-blue-700 dark:text-blue-300">
                     虚拟卡

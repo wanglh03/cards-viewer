@@ -320,6 +320,13 @@ export function compareText(a: unknown, b: unknown) {
   });
 }
 
+export function cardBinOverlays(card: Card) {
+  if (Array.isArray(card.binOverlays) && card.binOverlays.length) {
+    return card.binOverlays.filter(Boolean);
+  }
+  return card.binOverlay ? [card.binOverlay] : [];
+}
+
 export function tierRank(tier: string) {
   const normalized = String(tier || "")
     .trim()

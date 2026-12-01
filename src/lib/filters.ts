@@ -39,6 +39,7 @@ function cardSearchText(card: Card) {
     card.status,
     statusLabels[card.status || ""],
     card.binOverlay,
+    ...(card.binOverlays || []),
     card.region,
     card.province,
   ]
