@@ -1450,16 +1450,17 @@ async function fetchHangzhouForex(): Promise<ForexBank> {
     if (!code) continue;
     const unit = Number.parseFloat(cells[1] || "100");
     const spotBuy = normalizeRate(cells[3], unit);
-    const spotSell = normalizeRate(cells[4], unit);
+    const cashBuy = normalizeRate(cells[4], unit);
+    const spotSell = normalizeRate(cells[5], unit);
     if (!spotBuy && !spotSell) continue;
-    if (!updatedAt) updatedAt = cells[5];
+    if (!updatedAt) updatedAt = cells[7];
     rates.push({
       name: CURRENCY_NAMES[code] || cells[0],
       code,
       unit: "100.00",
       spotBuy,
       spotSell,
-      cashBuy: spotBuy,
+      cashBuy,
       cashSell: spotSell,
     });
   }
