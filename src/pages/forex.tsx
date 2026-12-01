@@ -228,6 +228,16 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     selectedRates.find(Boolean)?.name || selected || "外汇";
   const selectedCode = selected || "—";
 
+  function currencyName(code: string) {
+    for (const bank of BANKS) {
+      const name = banks?.[bank.key]?.rates.find(
+        (rate) => rate.code === code,
+      )?.name;
+      if (name) return name;
+    }
+    return code;
+  }
+
   function selectCurrency(code: string) {
     if (!code || code === selected) return;
     history.pushState(null, "", `/forex/${code}`);
@@ -264,13 +274,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               aria-label="选择货币"
             >
               {options.map((code) => {
-                const name =
-                  banks?.boc?.rates.find((rate) => rate.code === code)?.name ||
-                  banks?.cib?.rates.find((rate) => rate.code === code)?.name ||
-                  code;
                 return (
                   <option key={code} value={code}>
-                    {code} · {name}
+                    {code} · {currencyName(code)}
                   </option>
                 );
               })}
@@ -314,7 +320,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       {loading && !data ? (
         <div className="panel mt-3 grid min-h-56 place-items-center gap-2 text-sm text-muted">
           <Spinner size={24} />
-          <span>正在获取两家银行牌价…</span>
+          <span>正在获取各家银行牌价…</span>
         </div>
       ) : data ? (
         <section className="panel mt-3 overflow-hidden">
