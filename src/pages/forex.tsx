@@ -743,7 +743,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               </div>
 
               <div className="flex flex-col items-center justify-center gap-1">
-                <span className="text-[11px] font-bold text-muted">
+                <span className="text-xs font-bold text-muted">
                   {calcDirection === "purchase" ? "购汇" : "结汇"}
                 </span>
                 <button
@@ -902,7 +902,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                 {bank.label}
                               </span>
                               {isPromo && (
-                                <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                                <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
                                   五折
                                 </span>
                               )}
@@ -954,7 +954,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                 }`}
                               >
                                 {originalValue && (
-                                  <span className="block text-[10px] font-normal text-muted line-through">
+                                  <span className="block text-xs font-normal text-muted line-through sm:text-sm">
                                     {formatRate(originalValue)}
                                   </span>
                                 )}
@@ -965,7 +965,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                   {rate ? formatRate(rate[column.key]) : "—"}
                                 </span>
                                 {isBest && (
-                                  <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
+                                  <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
                                     最优
                                   </span>
                                 )}
@@ -1094,11 +1094,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                       imgClassName="size-full object-contain"
                                       spinnerSize={8}
                                     />
-                                    <span className="min-w-0 break-words text-[11px] font-semibold text-muted">
+                                    <span className="min-w-0 break-words text-sm font-semibold text-muted">
                                       {item.row.bank.label}
                                     </span>
                                     {item.row.isPromo && (
-                                      <span className="shrink-0 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                                      <span className="shrink-0 rounded bg-amber-100 px-1 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
                                         五折
                                       </span>
                                     )}
@@ -1120,13 +1120,13 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                         item.row.rate?.[column.key] || "",
                                       )}
                                     </span>
-                                    <span className="text-[9px] font-normal text-muted">
+                                    <span className="text-xs font-normal text-muted">
                                       {timeOnly(
                                         item.row.bankData?.updatedAt || "",
                                       )}
                                     </span>
                                     {rank === 0 && (
-                                      <span className="rounded bg-emerald-100 px-1 py-0.5 text-[9px] font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
+                                      <span className="rounded bg-emerald-100 px-1 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
                                         最优
                                       </span>
                                     )}
