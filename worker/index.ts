@@ -1278,10 +1278,15 @@ async function fetchKunlunForex(): Promise<ForexBank> {
   const response = await fetchWithTimeout(KUNLUN_FOREX_API, {
     method: "POST",
     headers: {
-      accept: "*/*",
+      accept: "application/json, text/javascript, */*; q=0.01",
+      "accept-language": "zh-CN,zh;q=0.9",
+      "content-type": "application/x-www-form-urlencoded; charset=UTF-8",
+      origin: "https://www.klb.cn",
       referer: "https://www.klb.cn/kunlbank/490032/index.html",
+      "x-requested-with": "XMLHttpRequest",
       "user-agent": BROWSER_USER_AGENT,
     },
+    body: "",
   });
   if (!response.ok) throw new Error(`昆仑银行牌价请求失败（${response.status}）`);
   const payload = (await response.json()) as Record<string, unknown>[];
