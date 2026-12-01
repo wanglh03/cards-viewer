@@ -1,4 +1,4 @@
-import { ArrowRightLeft, ExternalLink, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, RefreshCw } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -428,9 +428,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
 
             <div className="mt-3 grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
               <div className="rounded-xl border border-line p-3">
-                <p className="text-xs font-semibold text-muted">
-                  金额 · {calcDirection === "purchase" ? "购汇" : "结汇"}
-                </p>
+                <p className="text-xs font-semibold text-muted">金额</p>
                 <div className="mt-1 flex items-center gap-2">
                   <input
                     className="min-w-0 flex-1 bg-transparent font-mono text-2xl font-bold text-ink outline-none"
@@ -450,27 +448,34 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="grid size-10 place-items-center self-center rounded-full border border-line bg-surface text-muted transition hover:border-accent/60 hover:text-accent-ink"
-                onClick={() =>
-                  setCalcDirection((direction) =>
-                    direction === "purchase" ? "settle" : "purchase",
-                  )
-                }
-                aria-label="切换购汇/结汇方向"
-                title="切换购汇/结汇方向"
-              >
-                <ArrowRightLeft
-                  size={16}
-                  className={calcDirection === "settle" ? "rotate-180" : ""}
-                />
-              </button>
+              <div className="flex flex-col items-center justify-center gap-1">
+                <span className="text-[11px] font-bold text-muted">
+                  {calcDirection === "purchase" ? "购汇" : "结汇"}
+                </span>
+                <button
+                  type="button"
+                  className="grid size-10 place-items-center rounded-full border border-line bg-surface text-muted transition hover:border-accent/60 hover:text-accent-ink"
+                  onClick={() =>
+                    setCalcDirection((direction) =>
+                      direction === "purchase" ? "settle" : "purchase",
+                    )
+                  }
+                  aria-label="切换购汇/结汇方向"
+                  title="切换购汇/结汇方向"
+                >
+                  <ArrowRight
+                    size={16}
+                    className={calcDirection === "purchase" ? "" : "hidden"}
+                  />
+                  <ArrowLeft
+                    size={16}
+                    className={calcDirection === "settle" ? "" : "hidden"}
+                  />
+                </button>
+              </div>
 
               <div className="rounded-xl bg-soft p-3">
-                <p className="text-xs font-semibold text-muted">
-                  金额 · {calcDirection === "purchase" ? "购汇" : "结汇"}
-                </p>
+                <p className="text-xs font-semibold text-muted">金额</p>
                 <div className="mt-1 flex items-center gap-2">
                   <input
                     className="min-w-0 flex-1 bg-transparent font-mono text-2xl font-bold text-ink outline-none disabled:opacity-50"
