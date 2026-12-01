@@ -657,7 +657,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             <p className="mt-1 text-xs text-muted">
                               {bankData?.updatedAt
                                 ? `公布：${bankData.updatedAt}`
-                                : "暂无数据"}
+                                : bankData
+                                  ? "已更新"
+                                  : "暂无数据"}
                             </p>
                           </td>
                           {RATE_COLUMNS.map((column) => {

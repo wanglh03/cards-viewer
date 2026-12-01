@@ -1092,7 +1092,9 @@ async function fetchHuaxingForex(): Promise<ForexBank> {
   if (!response.ok) throw new Error(`华兴银行牌价请求失败（${response.status}）`);
   const html = await response.text();
   const updatedAt =
-    html.match(/更新时间:?\s*<\/span>\s*<span>([^<]+)/)?.[1]?.trim() || "";
+    html.match(
+      /<span>\s*(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\s*<\/span>/,
+    )?.[1]?.trim() || "";
   const rows = [
     ...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi),
   ];
