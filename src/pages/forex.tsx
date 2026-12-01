@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ExternalLink, RefreshCw } from "lucide-react";
+import { ArrowLeft, ArrowRight, RefreshCw } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -852,7 +852,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             </div>
             <span className="text-xs text-muted">
               {viewMode === "price"
-                ? "每列按价格最优排序，同价时间较新在前"
+                ? "每列按价格排序，同价时间较新在前"
                 : viewMode === "bugs"
                   ? "仅展示卖出价低于买入价的异常组合"
                   : "同一货币下对比各银行"}
@@ -906,15 +906,6 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                   五折
                                 </span>
                               )}
-                              <a
-                                className="shrink-0 text-muted transition hover:text-accent"
-                                href={bank.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label={`打开${bank.label}官网牌价`}
-                              >
-                                <ExternalLink size={13} />
-                              </a>
                             </div>
                             <p className="mt-1 text-xs text-muted">
                               {bankData?.updatedAt
@@ -949,7 +940,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                 key={column.key}
                                 className={`px-4 py-4 text-right font-mono ${
                                   isBest
-                                    ? "bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                    ? "bg-emerald-100/80 font-bold text-emerald-900 dark:bg-emerald-400/30 dark:text-emerald-50"
                                     : ""
                                 }`}
                               >
@@ -964,11 +955,6 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                 >
                                   {rate ? formatRate(rate[column.key]) : "—"}
                                 </span>
-                                {isBest && (
-                                  <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
-                                    最优
-                                  </span>
-                                )}
                               </td>
                             );
                           })}
@@ -1088,7 +1074,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                               key={column.key}
                               className={`px-3 py-3 align-top ${
                                 rank === 0
-                                  ? "bg-emerald-50/60 dark:bg-emerald-950/20"
+                                  ? "bg-emerald-100/80 dark:bg-emerald-400/30"
                                   : ""
                               }`}
                             >
@@ -1140,11 +1126,6 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                         item.row.bankData?.updatedAt || "",
                                       )}
                                     </span>
-                                    {rank === 0 && (
-                                      <span className="rounded bg-emerald-100 px-1 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
-                                        最优
-                                      </span>
-                                    )}
                                   </div>
                                 </div>
                               ) : null}
@@ -1157,7 +1138,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 </table>
               </div>
               <div className="border-t border-line px-4 py-3 text-xs text-muted">
-                两列分别按价格最优排序，方格内为对应银行和价格。
+                两列分别按价格排序，方格内为对应银行和价格。
               </div>
             </section>
           )}
