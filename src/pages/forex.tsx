@@ -689,10 +689,31 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
-  const bestBuyRate = bestValue(displayRates, "spotBuy", true);
-  const bestSellRate = bestValue(displayRates, "spotSell", false);
-  const calcRate =
-    calcDirection === "purchase" ? bestSellRate : bestBuyRate;
+  const bestBuyQuote = bankRows.reduce<{
+    bank: string;
+    value: number;
+    rate: string;
+  } | null>((best, row) => {
+    const value = row.rate ? rateNumber(row.rate.spotBuy) : null;
+    if (value === null) return best;
+    return !best || value > best.value
+      ? { bank: row.bank.label, value, rate: row.rate!.spotBuy }
+      : best;
+  }, null);
+  const bestSellQuote = bankRows.reduce<{
+    bank: string;
+    value: number;
+    rate: string;
+  } | null>((best, row) => {
+    const value = row.rate ? rateNumber(row.rate.spotSell) : null;
+    if (value === null) return best;
+    return !best || value < best.value
+      ? { bank: row.bank.label, value, rate: row.rate!.spotSell }
+      : best;
+  }, null);
+  const calcQuote =
+    calcDirection === "purchase" ? bestSellQuote : bestBuyQuote;
+  const calcRate = calcQuote?.value ?? null;
   const leftAmountNumber = Number.parseFloat(leftAmount);
   const calcLeftCurrency = "CNY";
   const calcRightCurrency = selectedCode;
@@ -891,6 +912,20 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               购汇：人民币换外币（CNY → {selectedCode}）；结汇：外币换人民币（{selectedCode} → CNY）。
               箭头切换方向，购汇按最低卖出价、结汇按最高买入价估算。
             </p>
+            {calcQuote && (
+              <p className="mt-2 text-xs text-muted">
+                当前使用：
+                <span className="font-semibold text-ink">{calcQuote.bank}</span>
+                {" "}
+                {calcDirection === "purchase"
+                  ? "银行卖出(购汇)"
+                  : "银行买入(结汇)"}
+                {" "}
+                <span className="font-mono font-bold text-ink">
+                  {formatRate(calcQuote.rate)}
+                </span>
+              </p>
+            )}
             {calcRate === null && (
               <p className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
                 当前货币暂无可用牌价。
