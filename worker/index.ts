@@ -505,6 +505,8 @@ const HUISHANG_FOREX_PAGE =
   "https://hxsh.hsbank.com.cn:20200/qy/page/forerate/forerate.jsp";
 const HUAXING_FOREX_API =
   "https://www.ghbank.com.cn/product/findForeignExchangeList";
+const SHENGJING_FOREX_PAGE =
+  "https://www.shengjingbank.com.cn/exchangeRate.html";
 const KYLC_FOREX_BASE = "https://www.kylc.com/bank/rmbfx";
 
 const KYLC_FOREX_BANKS: Record<
@@ -1211,6 +1213,51 @@ async function fetchHuaxingForex(): Promise<ForexBank> {
   return { source: "广东华兴银行外汇牌价", updatedAt, rates };
 }
 
+async function fetchShengjingForex(): Promise<ForexBank> {
+  const response = await fetchWithTimeout(SHENGJING_FOREX_PAGE, {
+    headers: {
+      accept: "text/html,application/xhtml+xml",
+      "accept-language": "zh-CN,zh;q=0.9",
+      referer: "https://www.shengjingbank.com.cn/",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok)
+    throw new Error(`盛京银行牌价请求失败（${response.status}）`);
+  const html = await response.text();
+  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+  const rates: ForexRate[] = [];
+  let updatedAt = "";
+  for (const row of rows) {
+    const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(
+      (cell) => htmlText(cell[1]),
+    );
+    if (cells.length < 7) continue;
+    const code = BOC_CURRENCY_CODES[cells[0].replace(/\s+/g, "")] || "";
+    if (!code) continue;
+    const spotBuy = normalizeRate(cells[1]);
+    const cashBuy = normalizeRate(cells[2]);
+    const spotSell = normalizeRate(cells[3]);
+    if (!spotBuy && !spotSell) continue;
+    const date = cells[5];
+    const time = cells[6];
+    if (!updatedAt && /^\d{8}$/.test(date)) {
+      updatedAt = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)} ${time}`;
+    }
+    rates.push({
+      name: CURRENCY_NAMES[code] || cells[0],
+      code,
+      unit: "100.00",
+      spotBuy,
+      spotSell,
+      cashBuy,
+      cashSell: spotSell,
+    });
+  }
+  if (!rates.length) throw new Error("盛京银行暂未返回牌价数据");
+  return { source: "盛京银行外汇牌价", updatedAt, rates };
+}
+
 async function fetchKylcForex(key: string): Promise<ForexBank> {
   const meta = KYLC_FOREX_BANKS[key];
   if (!meta) throw new Error("未配置该银行牌价源");
@@ -1308,6 +1355,7 @@ async function handleForexApi(
       ["hxb", "华夏银行", () => fetchKylcForex("hxb")],
       ["spdb", "上海浦东发展银行", () => fetchKylcForex("spdb")],
       ["ceb", "中国光大银行", () => fetchKylcForex("ceb")],
+      ["shengjing", "盛京银行", fetchShengjingForex],
       ["czb", "浙商银行", () => fetchKylcForex("czb")],
       ["cmbc", "中国民生银行", () => fetchKylcForex("cmbc")],
       ["citic", "中信银行", () => fetchKylcForex("citic")],

@@ -180,7 +180,7 @@ const BANKS: {
     label: "盛京银行",
     tag: "city",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/盛京银行.svg",
-    url: "https://www.shengjingbank.com.cn/sjyh/bjfw/whpj/index.shtml",
+    url: "https://www.shengjingbank.com.cn/exchangeRate.html",
   },
   {
     key: "czcb",
