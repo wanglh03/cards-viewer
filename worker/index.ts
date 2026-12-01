@@ -1311,7 +1311,6 @@ async function handleForexApi(
       ["czb", "浙商银行", () => fetchKylcForex("czb")],
       ["cmbc", "中国民生银行", () => fetchKylcForex("cmbc")],
       ["citic", "中信银行", () => fetchKylcForex("citic")],
-      ["klb", "昆仑银行", () => fetchKylcForex("klb")],
     ];
     const results = await Promise.allSettled(
       fetchers.map(([, , fetcher]) => fetcher()),
