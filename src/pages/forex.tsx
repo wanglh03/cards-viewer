@@ -1075,6 +1075,14 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                 `${item.row.bank.key}:${column.key}`,
                               )
                             : false;
+                          const originalValue =
+                            item?.row.isPromo && item.row.originalRate
+                              ? item.row.originalRate[
+                                  column.key === "spotSell"
+                                    ? "cashSell"
+                                    : "spotBuy"
+                                ]
+                              : "";
                           return (
                             <td
                               key={column.key}
@@ -1103,22 +1111,29 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                       </span>
                                     )}
                                   </div>
-                                  <div className="flex items-center justify-between gap-1">
-                                    <span
-                                      key={
-                                        changed
-                                          ? `changed-${pulse}`
-                                          : "value"
-                                      }
-                                      className={
-                                        changed
-                                          ? "rate-changed font-mono font-bold text-ink"
-                                          : "font-mono font-bold text-ink"
-                                      }
-                                    >
-                                      {formatRate(
-                                        item.row.rate?.[column.key] || "",
+                                  <div className="flex flex-wrap items-center justify-between gap-1">
+                                    <span className="flex items-center gap-1">
+                                      {originalValue && (
+                                        <span className="text-xs font-normal text-muted line-through">
+                                          {formatRate(originalValue)}
+                                        </span>
                                       )}
+                                      <span
+                                        key={
+                                          changed
+                                            ? `changed-${pulse}`
+                                            : "value"
+                                        }
+                                        className={
+                                          changed
+                                            ? "rate-changed font-mono font-bold text-ink"
+                                            : "font-mono font-bold text-ink"
+                                        }
+                                      >
+                                        {formatRate(
+                                          item.row.rate?.[column.key] || "",
+                                        )}
+                                      </span>
                                     </span>
                                     <span className="text-xs font-normal text-muted">
                                       {timeOnly(
@@ -1142,7 +1157,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 </table>
               </div>
               <div className="border-t border-line px-4 py-3 text-xs text-muted">
-                四列分别按价格最优排序，方格内为对应银行和价格。
+                两列分别按价格最优排序，方格内为对应银行和价格。
               </div>
             </section>
           )}
