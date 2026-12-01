@@ -590,8 +590,13 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const calcRate = promoRate
     ? rateNumber(
         calcDirection === "purchase"
-          ? promoRate.spotSell
+          ? promoRate.cashSell
           : promoRate.spotBuy,
+      )
+    : null;
+  const calcOriginalRate = cibRate
+    ? rateNumber(
+        calcDirection === "purchase" ? cibRate.cashSell : cibRate.spotBuy,
       )
     : null;
   const leftAmountNumber = Number.parseFloat(leftAmount);
@@ -790,8 +795,33 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
 
             <p className="mt-3 text-xs text-muted">
               购汇：人民币换外币（CNY → {selectedCode}）；结汇：外币换人民币（{selectedCode} → CNY）。
-              箭头切换方向，按兴业银行点差五折价估算。
+              箭头切换方向，购汇按现钞卖出价五折、结汇按现汇买入价五折估算。
             </p>
+            {promoRate &&
+              cibRate &&
+              calcRate !== null &&
+              calcOriginalRate !== null && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-muted">
+                    {calcDirection === "purchase" ? "现钞卖出价" : "现汇买入价"}
+                  </span>
+                  <span className="font-mono text-muted line-through">
+                    {formatRate(
+                      calcDirection === "purchase"
+                        ? cibRate.cashSell
+                        : cibRate.spotBuy,
+                    )}
+                  </span>
+                  <span className="text-muted">→</span>
+                  <span className="font-mono font-bold text-amber-700 dark:text-amber-300">
+                    {formatRate(
+                      calcDirection === "purchase"
+                        ? promoRate.cashSell
+                        : promoRate.spotBuy,
+                    )}
+                  </span>
+                </div>
+              )}
             {!promoRate && (
               <p className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
                 当前货币暂无兴业银行优惠牌价，选择其他货币后可计算。
@@ -930,6 +960,18 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                   ? "已更新"
                                   : "暂无数据"}
                             </p>
+                            {isPromo && cibRate && promoRate && (
+                              <p className="mt-1 text-[10px] text-muted">
+                                现钞卖出{" "}
+                                <span className="line-through">
+                                  {formatRate(cibRate.cashSell)}
+                                </span>{" "}
+                                →{" "}
+                                <span className="font-bold text-amber-700 dark:text-amber-300">
+                                  {formatRate(promoRate.cashSell)}
+                                </span>
+                              </p>
+                            )}
                           </td>
                           {RATE_COLUMNS.map((column) => {
                             const best = bestValue(
