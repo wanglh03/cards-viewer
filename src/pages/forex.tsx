@@ -58,7 +58,11 @@ type BankKey =
   | "nanjing"
   | "guangzhou"
   | "hsbc"
-  | "hangseng";
+  | "hangseng"
+  | "shunde"
+  | "beijing"
+  | "bjrcb"
+  | "shrcb";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -260,14 +264,14 @@ const BANKS: {
     label: "广州银行",
     tag: "city",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/广州银行.svg",
-    url: "http://www.gzcb.com.cn/sy/ywbl/flbz/whhlb/",
+    url: "https://www.kylc.com/bank/rmbfx/b-gzcb.html",
   },
   {
     key: "hsbc",
     label: "汇丰银行（中国）",
     tag: "foreign",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/HSBC.svg",
-    url: "https://www.services.cn-banking.hsbc.com.cn/PublicContent/common/rate/zh/exchange-rates.html",
+    url: "https://www.kylc.com/bank/rmbfx/b-hsbc.html",
   },
   {
     key: "hangseng",
@@ -275,6 +279,34 @@ const BANKS: {
     tag: "foreign",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/恒生銀行.svg",
     url: "https://www.hangseng.com/zh-cn/personal/banking/rates/foreign-exchange-rates/",
+  },
+  {
+    key: "shunde",
+    label: "顺德农村商业银行",
+    tag: "rural",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/广东顺德农村商业银行.svg",
+    url: "https://www.kylc.com/bank/rmbfx/b-sdebank.html",
+  },
+  {
+    key: "beijing",
+    label: "北京银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/北京银行.svg",
+    url: "https://www.bankofbeijing.com.cn/personal/personalExchangeRate",
+  },
+  {
+    key: "bjrcb",
+    label: "北京农村商业银行",
+    tag: "rural",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/北京农村商业银行.svg",
+    url: "https://www.bjrcb.com/pc/cn/index/whpj/list_1.shtml",
+  },
+  {
+    key: "shrcb",
+    label: "上海农村商业银行",
+    tag: "rural",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/上海农村商业银行.png",
+    url: "https://www.shrcb.com/shrcb/index/bjfw/whpj/whpjcx/index.html",
   },
   {
     key: "hsbank",

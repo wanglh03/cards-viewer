@@ -528,6 +528,9 @@ const SHANGHAI_FOREX_API =
   "https://www.bosc.cn/apiQry/apiQry/qryMcForexch";
 const NANJING_FOREX_PAGE =
   "https://ebank.njcb.com.cn/perbank/PB00000016exchangeRateQry.do";
+const BJRCB_FOREX_API =
+  "https://www.bjrcb.com/fe/wtdf/json/foreignRate/queryForList";
+const SHRCB_FOREX_BASE = "https://www.shrcb.com/exchangequotation";
 const KYLC_FOREX_BASE = "https://www.kylc.com/bank/rmbfx";
 
 const KYLC_FOREX_BANKS: Record<
@@ -547,6 +550,9 @@ const KYLC_FOREX_BANKS: Record<
   cgb: { code: "cgb", label: "广发银行" },
   dongguancb: { code: "dongguancb", label: "东莞银行" },
   nbcb: { code: "nbcb", label: "宁波银行" },
+  hsbc: { code: "hsbc", label: "汇丰银行（中国）" },
+  gzcb: { code: "gzcb", label: "广州银行" },
+  sdebank: { code: "sdebank", label: "顺德农村商业银行" },
 };
 const FOREX_CACHE_URL = "https://cards-viewer.internal/api/forex";
 const FOREX_CACHE_SECONDS = 55;
@@ -746,7 +752,11 @@ type BankKey =
   | "nanjing"
   | "guangzhou"
   | "hsbc"
-  | "hangseng";
+  | "hangseng"
+  | "shunde"
+  | "beijing"
+  | "bjrcb"
+  | "shrcb";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -1697,6 +1707,109 @@ async function fetchShanghaiForex(): Promise<ForexBank> {
   return { source: "上海银行外汇牌价", updatedAt, rates };
 }
 
+async function fetchBjrcbForex(): Promise<ForexBank> {
+  const response = await fetchWithTimeout(BJRCB_FOREX_API, {
+    headers: {
+      accept: "application/json",
+      referer: "https://www.bjrcb.com/pc/cn/index/whpj/list_1.shtml",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok)
+    throw new Error(`北京农商银行牌价请求失败（${response.status}）`);
+  const payload = (await response.json()) as {
+    data?: { data?: Record<string, unknown>[] };
+  };
+  const codeMap: Record<string, string> = {
+    "29": "AUD",
+    "27": "JPY",
+    "13": "HKD",
+    "28": "CAD",
+    "38": "EUR",
+    "12": "GBP",
+    "14": "USD",
+  };
+  const rows = payload.data?.data || [];
+  const rates: ForexRate[] = [];
+  let updatedAt = "";
+  for (const row of rows) {
+    const code = codeMap[String(row.Currency || "")];
+    if (!code) continue;
+    if (!updatedAt) updatedAt = String(row.Create_Date || "");
+    rates.push({
+      name: CURRENCY_NAMES[code] || String(row.Currency_Name || code),
+      code,
+      unit: "100.00",
+      spotBuy: normalizeRate(row.Buying_Rate),
+      spotSell: normalizeRate(row.Selling_Rate),
+      cashBuy: normalizeRate(row.Cash_Buying_Rate),
+      cashSell: "",
+    });
+  }
+  if (!rates.length) throw new Error("北京农商银行暂未返回牌价数据");
+  return { source: "北京农商银行外汇牌价", updatedAt, rates };
+}
+
+async function fetchShrcbForex(): Promise<ForexBank> {
+  const candidates: string[] = [];
+  for (const offset of [1, 0]) {
+    const date = new Date(Date.now() - offset * 86_400_000);
+    const y = date.getUTCFullYear();
+    const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(date.getUTCDate()).padStart(2, "0");
+    candidates.push(`${SHRCB_FOREX_BASE}/${y}/${m}${d}.json`);
+  }
+  let lastError: unknown;
+  for (const url of candidates) {
+    try {
+      const response = await fetchWithTimeout(url, {
+        headers: {
+          accept: "application/json",
+          referer: "https://www.shrcb.com/shrcb/index/bjfw/whpj/whpjcx/index.html",
+          "user-agent": BROWSER_USER_AGENT,
+        },
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      const payload = (await response.json()) as {
+        data?: Record<string, unknown>[];
+      };
+      const rows = Array.isArray(payload.data) ? payload.data : [];
+      const dates = rows
+        .map((row) => String(row.tradeDate || ""))
+        .filter((value) => /^\d{8}$/.test(value));
+      const latestDate = dates.sort().at(-1) || "";
+      const rates: ForexRate[] = [];
+      let updatedAt = "";
+      for (const row of rows) {
+        const code = String(row.currencyPair || "").match(/^([A-Z]{3})CNY$/)?.[1];
+        if (!code) continue;
+        if (latestDate && String(row.tradeDate || "") !== latestDate) continue;
+        const buy = normalizeRate(row.custBid ?? row.bid);
+        const sell = normalizeRate(row.custOffer ?? row.offer);
+        if (!buy && !sell) continue;
+        if (!updatedAt) updatedAt = String(row.createTime || "");
+        rates.push({
+          name: CURRENCY_NAMES[code] || code,
+          code,
+          unit: "100.00",
+          spotBuy: buy,
+          spotSell: sell,
+          cashBuy: buy,
+          cashSell: sell,
+        });
+      }
+      if (rates.length) {
+        return { source: "上海农商银行外汇牌价", updatedAt, rates };
+      }
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("上海农商银行暂未返回牌价数据");
+}
+
 async function fetchKylcForex(key: string): Promise<ForexBank> {
   const meta = KYLC_FOREX_BANKS[key];
   if (!meta) throw new Error("未配置该银行牌价源");
@@ -1806,6 +1919,11 @@ async function handleForexApi(
       ["shanghai", "上海银行", fetchShanghaiForex],
       ["dongguan", "东莞银行", () => fetchKylcForex("dongguancb")],
       ["ningbo", "宁波银行", () => fetchKylcForex("nbcb")],
+      ["hsbc", "汇丰银行（中国）", () => fetchKylcForex("hsbc")],
+      ["guangzhou", "广州银行", () => fetchKylcForex("gzcb")],
+      ["shunde", "顺德农村商业银行", () => fetchKylcForex("sdebank")],
+      ["bjrcb", "北京农村商业银行", fetchBjrcbForex],
+      ["shrcb", "上海农村商业银行", fetchShrcbForex],
       ["nanjing", "南京银行", fetchNanjingForex],
     ];
     const results = await Promise.allSettled(
