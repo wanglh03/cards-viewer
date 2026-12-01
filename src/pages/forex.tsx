@@ -284,7 +284,8 @@ const BANKS: {
     key: "shunde",
     label: "顺德农村商业银行",
     tag: "rural",
-    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/广东顺德农村商业银行.svg",
+    logoUrl:
+      "https://cards-cdn.gtbro.vip/issuers/logo/广东顺德农村商业银行.svg",
     url: "https://www.kylc.com/bank/rmbfx/b-sdebank.html",
   },
   {
@@ -700,8 +701,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       const bankData = banks?.[bank.key];
       if (!bankData) continue;
       for (const rawRate of bankData.rates) {
-        const rate =
-          bank.key === "cib" ? discountedCibRate(rawRate) : rawRate;
+        const rate = bank.key === "cib" ? discountedCibRate(rawRate) : rawRate;
         if (!rate) continue;
         addQuote(
           rate.code,
@@ -781,14 +781,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       }
       // Same-bank internal mispricing is allowed too.
       for (const quote of quotes) {
-        addAlert(
-          pair,
-          middle,
-          quote.bank,
-          quote.buy,
-          quote.bank,
-          quote.sell,
-        );
+        addAlert(pair, middle, quote.bank, quote.buy, quote.bank, quote.sell);
       }
     });
     return alerts.sort((a, b) => b.spread - a.spread);
@@ -1272,10 +1265,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           {viewMode === "banks" ? (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[200px] table-fixed border-collapse text-sm sm:min-w-[760px]">
+                <table className="w-full min-w-[210px] table-fixed border-collapse text-sm sm:min-w-[760px]">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
-                      <th className="w-[210px] px-3 py-3 text-left font-semibold sm:w-[300px] sm:px-4">
+                      <th className="w-[200px] px-3 py-3 text-left font-semibold sm:w-[300px] sm:px-4">
                         银行
                       </th>
                       {TABLE_COLUMNS.map((column) => (
@@ -1443,13 +1436,39 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             {alert.middle}
                           </td>
                           <td className="px-4 py-3 text-muted">
-                            {alert.buyBank}
+                            <span className="inline-flex items-center gap-1.5">
+                              <SmartImage
+                                src={
+                                  BANKS.find(
+                                    (bank) => bank.label === alert.buyBank,
+                                  )?.logoUrl || ""
+                                }
+                                alt=""
+                                className="size-4 shrink-0"
+                                imgClassName="size-full object-contain"
+                                spinnerSize={8}
+                              />
+                              {alert.buyBank}
+                            </span>
                           </td>
                           <td className="px-4 py-3 text-right font-mono">
                             {alert.buyPrice.toFixed(4).replace(/\.?0+$/, "")}
                           </td>
                           <td className="px-4 py-3 text-muted">
-                            {alert.sellBank}
+                            <span className="inline-flex items-center gap-1.5">
+                              <SmartImage
+                                src={
+                                  BANKS.find(
+                                    (bank) => bank.label === alert.sellBank,
+                                  )?.logoUrl || ""
+                                }
+                                alt=""
+                                className="size-4 shrink-0"
+                                imgClassName="size-full object-contain"
+                                spinnerSize={8}
+                              />
+                              {alert.sellBank}
+                            </span>
                           </td>
                           <td className="px-4 py-3 text-right font-mono">
                             {alert.sellPrice.toFixed(4).replace(/\.?0+$/, "")}
