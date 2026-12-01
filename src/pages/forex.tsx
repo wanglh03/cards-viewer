@@ -1,11 +1,5 @@
 import { ArrowLeft, ArrowRight, RefreshCw } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeading, Shell } from "../components/Shell";
 import { SmartImage } from "../components/SmartImage";
 import { Spinner } from "../components/ui";
@@ -394,9 +388,7 @@ function formatBankTime(value: string) {
   if (match) {
     return `${match[1]}-${pad2(match[2])}-${pad2(match[3])} ${pad2(match[4])}:${pad2(match[5])}:${pad2(match[6])}`;
   }
-  match = text.match(
-    /^(\d{4})(\d{2})(\d{2})\s*(\d{2})(\d{2})(\d{2})/,
-  );
+  match = text.match(/^(\d{4})(\d{2})(\d{2})\s*(\d{2})(\d{2})(\d{2})/);
   if (match) {
     return `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}:${match[6]}`;
   }
@@ -469,9 +461,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const [rightCurrency, setRightCurrency] = useState("HKD");
   const [leftAmount, setLeftAmount] = useState("1000");
   const [rightAmount, setRightAmount] = useState("");
-  const [viewMode, setViewMode] = useState<"banks" | "price" | "bugs">(
-    "banks",
-  );
+  const [viewMode, setViewMode] = useState<"banks" | "price" | "bugs">("banks");
   const [changedCells, setChangedCells] = useState<Set<string>>(new Set());
   const [pulse, setPulse] = useState(0);
   const previousRatesRef = useRef<Map<string, string>>(new Map());
@@ -500,7 +490,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       setCountdown(60);
     } catch (loadError) {
       setError(
-        loadError instanceof Error ? loadError.message : "牌价获取失败，请稍后重试。",
+        loadError instanceof Error
+          ? loadError.message
+          : "牌价获取失败，请稍后重试。",
       );
     } finally {
       busyRef.current = false;
@@ -567,12 +559,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     if (isCrossPair) {
       const pairs = bankData?.pairs || [];
       const direct = pairs.find(
-        (pair) =>
-          pair.base === leftCurrency && pair.quote === rightCurrency,
+        (pair) => pair.base === leftCurrency && pair.quote === rightCurrency,
       );
       const reverse = pairs.find(
-        (pair) =>
-          pair.base === rightCurrency && pair.quote === leftCurrency,
+        (pair) => pair.base === rightCurrency && pair.quote === leftCurrency,
       );
       const buy = direct
         ? rateNumber(direct.buy)
@@ -611,9 +601,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     : banks?.cib?.rates.find((rate) => rate.code === tableSelected);
   const promoRate = cibRate ? discountedCibRate(cibRate) : null;
   const displayRates = selectedRates.map((rate, index) =>
-    !isCrossPair &&
-    ORDERED_BANKS[index].key === "cib" &&
-    promoRate
+    !isCrossPair && ORDERED_BANKS[index].key === "cib" && promoRate
       ? { ...promoRate, spotSell: promoRate.cashSell }
       : rate,
   );
@@ -623,7 +611,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     rate: displayRates[index],
     originalRate: isCrossPair ? undefined : selectedRates[index],
     isPromo: !isCrossPair && bank.key === "cib" && Boolean(promoRate),
-  }));
+  })).sort((a, b) => {
+    if (a.rate && !b.rate) return -1;
+    if (!a.rate && b.rate) return 1;
+    return 0;
+  });
   const priceColumns = TABLE_COLUMNS.map((column) =>
     bankRows
       .map((row) => ({
@@ -645,7 +637,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
         );
       }),
   );
-  const priceRowCount = Math.max(0, ...priceColumns.map((items) => items.length));
+  const priceRowCount = Math.max(
+    0,
+    ...priceColumns.map((items) => items.length),
+  );
 
   const bugAlerts = useMemo(() => {
     const codes = new Set<string>();
@@ -704,8 +699,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           (item) => item.code === code,
         );
         if (!rawRate) continue;
-        const rate =
-          bank.key === "cib" ? discountedCibRate(rawRate) : rawRate;
+        const rate = bank.key === "cib" ? discountedCibRate(rawRate) : rawRate;
         if (!rate) continue;
         name = rate.name || name;
         const buy = rateNumber(rate.spotBuy);
@@ -734,20 +728,12 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       }
       // Also surface an internal inconsistency inside one bank.
       for (const quote of quotes) {
-        addAlert(
-          code,
-          name,
-          quote.bank,
-          quote.buy,
-          quote.bank,
-          quote.sell,
-        );
+        addAlert(code, name, quote.bank, quote.buy, quote.bank, quote.sell);
       }
     });
     return alerts.sort((a, b) => b.spread - a.spread);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
-
 
   useEffect(() => {
     previousRatesRef.current = new Map();
@@ -759,10 +745,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     const next = new Map<string, string>();
     for (const row of bankRows) {
       for (const column of RATE_COLUMNS) {
-        next.set(
-          `${row.bank.key}:${column.key}`,
-          row.rate?.[column.key] || "",
-        );
+        next.set(`${row.bank.key}:${column.key}`, row.rate?.[column.key] || "");
       }
     }
     const previous = previousRatesRef.current;
@@ -789,12 +772,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     if (leftCurrency !== "CNY" && rightCurrency !== "CNY") {
       const pairs = banks?.[bank.key]?.pairs || [];
       const direct = pairs.find(
-        (pair) =>
-          pair.base === leftCurrency && pair.quote === rightCurrency,
+        (pair) => pair.base === leftCurrency && pair.quote === rightCurrency,
       );
       const reverse = pairs.find(
-        (pair) =>
-          pair.base === rightCurrency && pair.quote === leftCurrency,
+        (pair) => pair.base === rightCurrency && pair.quote === leftCurrency,
       );
       if (!direct && !reverse) return [];
       const directBuy = direct ? rateNumber(direct.buy) : null;
@@ -814,8 +795,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             ? 1 / directSell
             : null;
       if (rightPerLeft === null || leftPerRight === null) return [];
-      const rateValue =
-        calcDirection === "ltr" ? rightPerLeft : leftPerRight;
+      const rateValue = calcDirection === "ltr" ? rightPerLeft : leftPerRight;
       return [
         {
           bank: bank.label,
@@ -973,17 +953,13 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   function updateLeftAmount(value: string) {
     setLeftAmount(value);
     const parsed = Number.parseFloat(value);
-    setRightAmount(
-      Number.isFinite(parsed) ? convertLeft(parsed) : "",
-    );
+    setRightAmount(Number.isFinite(parsed) ? convertLeft(parsed) : "");
   }
 
   function updateRightAmount(value: string) {
     setRightAmount(value);
     const parsed = Number.parseFloat(value);
-    setLeftAmount(
-      Number.isFinite(parsed) ? convertRight(parsed) : "",
-    );
+    setLeftAmount(Number.isFinite(parsed) ? convertRight(parsed) : "");
   }
 
   function currencyName(code: string) {
@@ -1013,7 +989,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     <Shell title={`${selectedCode} ${selectedName} 外汇牌价`}>
       <PageHeading
         title="外汇牌价对比"
-        description={isCrossPair ? "选择两种外币，对比各银行外汇买卖牌价。" : "选择货币，对比多家银行人民币对外币牌价。"}
+        description={
+          isCrossPair
+            ? "选择两种外币，对比各银行外汇买卖牌价。"
+            : "选择货币，对比多家银行人民币对外币牌价。"
+        }
         action={
           <button
             type="button"
@@ -1059,7 +1039,8 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span className="rounded-full bg-accent/10 px-3 py-1 font-mono font-bold text-accent-ink">
-                  {selectedCode} · {selectedName}
+                  {leftCurrency}/{rightCurrency} · {currencyName(leftCurrency)}/
+                  {currencyName(rightCurrency)}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-1.5 rounded-full bg-emerald-500" />
@@ -1082,9 +1063,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                     step="0.01"
                     inputMode="decimal"
                     value={leftAmount}
-                    onChange={(event) =>
-                      updateLeftAmount(event.target.value)
-                    }
+                    onChange={(event) => updateLeftAmount(event.target.value)}
                     aria-label={`金额（${calcLeftCurrency}）`}
                   />
                   <select
@@ -1138,9 +1117,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                     step="0.01"
                     inputMode="decimal"
                     value={rightAmount}
-                    onChange={(event) =>
-                      updateRightAmount(event.target.value)
-                    }
+                    onChange={(event) => updateRightAmount(event.target.value)}
                     disabled={calcFactor === null}
                     aria-label={`金额（${calcRightCurrency}）`}
                   />
@@ -1168,10 +1145,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             {calcQuote && (
               <p className="mt-2 text-xs text-muted">
                 当前使用：
-                <span className="font-semibold text-ink">{calcQuote.bank}</span>
-                {" "}
-                {calcQuote.label}
-                {" "}
+                <span className="font-semibold text-ink">
+                  {calcQuote.bank}
+                </span>{" "}
+                {calcQuote.label}{" "}
                 <span className="font-mono font-bold text-ink">
                   {formatRate(calcQuote.rateText)}
                 </span>
@@ -1227,7 +1204,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               {viewMode === "price"
                 ? "每列按价格排序，同价时间较新在前"
                 : viewMode === "bugs"
-                  ? "仅展示卖出价低于买入价且比例 ≥1% 的组合"
+                  ? "仅展示卖出价低于买入价且利润 ≥1% 的组合"
                   : "同一货币下对比各银行"}
             </span>
           </div>
@@ -1235,10 +1212,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           {viewMode === "banks" ? (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] table-fixed border-collapse text-sm sm:min-w-[760px]">
+                <table className="w-full min-w-[460px] table-fixed border-collapse text-sm sm:min-w-[760px]">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
-                      <th className="w-[210px] px-3 py-3 text-left font-semibold sm:w-[300px] sm:px-4">
+                      <th className="w-[180px] px-3 py-3 text-left font-semibold sm:w-[300px] sm:px-4">
                         银行
                       </th>
                       {TABLE_COLUMNS.map((column) => (
@@ -1257,9 +1234,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                         <tr
                           key={bank.key}
                           className={`border-b border-line/70 last:border-0 ${
-                            isPromo
-                              ? "bg-amber-50/40 dark:bg-amber-950/20"
-                              : ""
+                            isPromo ? "bg-amber-50/40 dark:bg-amber-950/20" : ""
                           }`}
                         >
                           <td className="px-3 py-4 sm:px-4">
@@ -1357,7 +1332,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 <div>
                   <h3 className="text-sm font-bold text-ink">投机倒把</h3>
                   <p className="mt-0.5 text-xs text-muted">
-                    跨银行同币种现汇：卖出价低于买入价且比例 ≥1%
+                    跨银行同币种现汇：卖出价低于买入价且利润 ≥1%
                   </p>
                 </div>
                 <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
@@ -1369,13 +1344,27 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                   <table className="w-full min-w-[720px] border-collapse text-sm">
                     <thead>
                       <tr className="border-b border-line bg-soft/60 text-xs text-muted">
-                        <th className="px-4 py-3 text-left font-semibold">货币</th>
-                        <th className="px-4 py-3 text-left font-semibold">买入银行</th>
-                        <th className="px-4 py-3 text-right font-semibold">买入价</th>
-                        <th className="px-4 py-3 text-left font-semibold">卖出银行</th>
-                        <th className="px-4 py-3 text-right font-semibold">卖出价</th>
-                        <th className="px-4 py-3 text-right font-semibold">价差</th>
-                        <th className="px-4 py-3 text-right font-semibold">比例</th>
+                        <th className="px-4 py-3 text-left font-semibold">
+                          货币
+                        </th>
+                        <th className="px-4 py-3 text-left font-semibold">
+                          买入银行
+                        </th>
+                        <th className="px-4 py-3 text-right font-semibold">
+                          买入价
+                        </th>
+                        <th className="px-4 py-3 text-left font-semibold">
+                          卖出银行
+                        </th>
+                        <th className="px-4 py-3 text-right font-semibold">
+                          卖出价
+                        </th>
+                        <th className="px-4 py-3 text-right font-semibold">
+                          价差
+                        </th>
+                        <th className="px-4 py-3 text-right font-semibold">
+                          利润
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1390,11 +1379,15 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                               {alert.code}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-muted">{alert.buyBank}</td>
+                          <td className="px-4 py-3 text-muted">
+                            {alert.buyBank}
+                          </td>
                           <td className="px-4 py-3 text-right font-mono">
                             {alert.buyPrice.toFixed(4).replace(/\.?0+$/, "")}
                           </td>
-                          <td className="px-4 py-3 text-muted">{alert.sellBank}</td>
+                          <td className="px-4 py-3 text-muted">
+                            {alert.sellBank}
+                          </td>
                           <td className="px-4 py-3 text-right font-mono">
                             {alert.sellPrice.toFixed(4).replace(/\.?0+$/, "")}
                           </td>
@@ -1411,14 +1404,14 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 </div>
               ) : (
                 <div className="px-4 py-10 text-center text-sm text-muted">
-                  当前没有卖出价低于买入价且比例 ≥1% 的组合。
+                  当前没有卖出价低于买入价且利润 ≥1% 的组合。
                 </div>
               )}
             </section>
           ) : (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[420px] table-fixed border-collapse text-sm sm:min-w-[520px]">
+                <table className="w-full min-w-[360px] table-fixed border-collapse text-sm sm:min-w-[520px]">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
                       {TABLE_COLUMNS.map((column) => (
@@ -1490,9 +1483,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                       )}
                                       <span
                                         key={
-                                          changed
-                                            ? `changed-${pulse}`
-                                            : "value"
+                                          changed ? `changed-${pulse}` : "value"
                                         }
                                         className={
                                           changed
