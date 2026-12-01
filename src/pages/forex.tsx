@@ -995,10 +995,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   }
 
   return (
-    <Shell title={selected ? `${selected} ${selectedName} 外汇牌价` : "外汇牌价"}>
+    <Shell title={`${selectedCode} ${selectedName} 外汇牌价`}>
       <PageHeading
         title="外汇牌价对比"
-        description="选择货币，对比多家银行人民币对外币牌价。"
+        description={isCrossPair ? "选择两种外币，对比各银行外汇买卖牌价。" : "选择货币，对比多家银行人民币对外币牌价。"}
         action={
           <button
             type="button"
@@ -1329,7 +1329,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-xs text-muted">
                 <span>
-                  牌价以外币 100 为单位；仅比较银行买入/卖出，兴业银行买入按现汇买入、卖出按现钞卖出五折价参与比较。
+                  {isCrossPair
+                    ? "外汇买卖牌价按 1 单位基础货币报价；仅比较银行买入/卖出。"
+                    : "牌价以外币 100 为单位；仅比较银行买入/卖出，兴业银行买入按现汇买入、卖出按现钞卖出五折价参与比较。"}
                 </span>
                 <span>实际成交价以各银行网点为准。</span>
               </div>

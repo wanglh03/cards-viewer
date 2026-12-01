@@ -1348,8 +1348,8 @@ async function fetchCzcbForex(): Promise<ForexBank> {
       pairs.push({
         base,
         quote,
-        buy: normalizeRate(row.exchBid, 1),
-        sell: normalizeRate(row.exchOffer, 1),
+        buy: String(row.exchBid || ""),
+        sell: String(row.exchOffer || ""),
         updatedAt: String(row.ctreateDate || updatedAt),
       });
     }
