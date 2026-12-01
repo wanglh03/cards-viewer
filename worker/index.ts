@@ -610,10 +610,14 @@ async function handleForexApi(
   if (request.method !== "GET") return methodNotAllowed();
 
   const cache = caches.default;
-  const cacheKey = new Request(FOREX_CACHE_URL, { method: "GET" });
+  const cacheMinute = Math.floor(Date.now() / 60_000);
+  const cacheKey = new Request(`${FOREX_CACHE_URL}?minute=${cacheMinute}`, {
+    method: "GET",
+  });
   const cached = await cache.match(cacheKey);
   if (cached) {
     const headers = new Headers(cached.headers);
+    headers.set("cache-control", "no-store");
     headers.set("x-forex-cache", "HIT");
     return new Response(cached.body, { status: cached.status, headers });
   }
@@ -623,7 +627,7 @@ async function handleForexApi(
     const response = new Response(JSON.stringify(payload), {
       headers: {
         ...Object.fromEntries(corsHeaders()),
-        "cache-control": `public, max-age=${FOREX_CACHE_SECONDS}`,
+        "cache-control": "no-store",
         "content-type": "application/json; charset=utf-8",
         "x-forex-cache": "MISS",
       },
