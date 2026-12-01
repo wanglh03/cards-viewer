@@ -577,7 +577,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       if (bestBuy && bestSell && bestSell.value < bestBuy.value) {
         const spread = bestBuy.value - bestSell.value;
         const ratio = spread / bestSell.value;
-        if (ratio < 0.01) continue;
+        if (ratio < 0.01) return;
         alerts.push({
           code,
           name,
