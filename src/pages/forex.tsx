@@ -24,6 +24,13 @@ type ForexBank = {
   source: string;
   updatedAt: string;
   rates: ForexRate[];
+  pairs?: {
+    base: string;
+    quote: string;
+    buy: string;
+    sell: string;
+    updatedAt: string;
+  }[];
 };
 
 type BankKey =
@@ -547,17 +554,66 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   }, [path, selected]);
 
   const banks = data?.banks;
+  const isCrossPair = leftCurrency !== "CNY" && rightCurrency !== "CNY";
+  const tableSelected = isCrossPair
+    ? ""
+    : rightCurrency !== "CNY"
+      ? rightCurrency
+      : leftCurrency !== "CNY"
+        ? leftCurrency
+        : selected;
   const selectedRates = ORDERED_BANKS.map((bank) => {
     const bankData = banks?.[bank.key];
-    return bankData?.rates.find((rate) => rate.code === selected);
+    if (isCrossPair) {
+      const pairs = bankData?.pairs || [];
+      const direct = pairs.find(
+        (pair) =>
+          pair.base === leftCurrency && pair.quote === rightCurrency,
+      );
+      const reverse = pairs.find(
+        (pair) =>
+          pair.base === rightCurrency && pair.quote === leftCurrency,
+      );
+      const buy = direct
+        ? rateNumber(direct.buy)
+        : reverse
+          ? rateNumber(reverse.sell)
+          : null;
+      const sell = direct
+        ? rateNumber(direct.sell)
+        : reverse
+          ? rateNumber(reverse.buy)
+          : null;
+      if (buy === null || sell === null) return undefined;
+      const crossBuy = direct ? buy : sell ? 1 / sell : null;
+      const crossSell = direct ? sell : buy ? 1 / buy : null;
+      if (crossBuy === null || crossSell === null) return undefined;
+      return {
+        name: `${currencyName(leftCurrency)}/${currencyName(rightCurrency)}`,
+        code: rightCurrency,
+        unit: "1",
+        spotBuy: String(crossBuy),
+        spotSell: String(crossSell),
+        cashBuy: String(crossBuy),
+        cashSell: String(crossSell),
+      } satisfies ForexRate;
+    }
+    return bankData?.rates.find((rate) => rate.code === tableSelected);
   });
-  const selectedName =
-    selectedRates.find(Boolean)?.name || selected || "外汇";
-  const selectedCode = selected || "—";
-  const cibRate = banks?.cib?.rates.find((rate) => rate.code === selected);
+  const selectedName = isCrossPair
+    ? `${currencyName(leftCurrency)}/${currencyName(rightCurrency)}`
+    : selectedRates.find(Boolean)?.name || tableSelected || "外汇";
+  const selectedCode = isCrossPair
+    ? `${leftCurrency}/${rightCurrency}`
+    : tableSelected || "—";
+  const cibRate = isCrossPair
+    ? undefined
+    : banks?.cib?.rates.find((rate) => rate.code === tableSelected);
   const promoRate = cibRate ? discountedCibRate(cibRate) : null;
   const displayRates = selectedRates.map((rate, index) =>
-    ORDERED_BANKS[index].key === "cib" && promoRate
+    !isCrossPair &&
+    ORDERED_BANKS[index].key === "cib" &&
+    promoRate
       ? { ...promoRate, spotSell: promoRate.cashSell }
       : rate,
   );
@@ -565,8 +621,8 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     bank,
     bankData: banks?.[bank.key],
     rate: displayRates[index],
-    originalRate: selectedRates[index],
-    isPromo: bank.key === "cib" && Boolean(promoRate),
+    originalRate: isCrossPair ? undefined : selectedRates[index],
+    isPromo: !isCrossPair && bank.key === "cib" && Boolean(promoRate),
   }));
   const priceColumns = TABLE_COLUMNS.map((column) =>
     bankRows
@@ -730,6 +786,49 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     return bankKey === "cib" ? discountedCibRate(raw) : raw;
   };
   const pairQuotes = ORDERED_BANKS.flatMap((bank) => {
+    if (leftCurrency !== "CNY" && rightCurrency !== "CNY") {
+      const pairs = banks?.[bank.key]?.pairs || [];
+      const direct = pairs.find(
+        (pair) =>
+          pair.base === leftCurrency && pair.quote === rightCurrency,
+      );
+      const reverse = pairs.find(
+        (pair) =>
+          pair.base === rightCurrency && pair.quote === leftCurrency,
+      );
+      if (!direct && !reverse) return [];
+      const directBuy = direct ? rateNumber(direct.buy) : null;
+      const directSell = direct ? rateNumber(direct.sell) : null;
+      const reverseBuy = reverse ? rateNumber(reverse.buy) : null;
+      const reverseSell = reverse ? rateNumber(reverse.sell) : null;
+      const rightPerLeft =
+        directBuy !== null
+          ? directBuy
+          : reverseSell !== null && reverseSell !== 0
+            ? 1 / reverseSell
+            : null;
+      const leftPerRight =
+        reverseBuy !== null
+          ? reverseBuy
+          : directSell !== null && directSell !== 0
+            ? 1 / directSell
+            : null;
+      if (rightPerLeft === null || leftPerRight === null) return [];
+      const rateValue =
+        calcDirection === "ltr" ? rightPerLeft : leftPerRight;
+      return [
+        {
+          bank: bank.label,
+          rightPerLeft,
+          leftPerRight,
+          rateText:
+            calcDirection === "ltr"
+              ? `${rateValue.toFixed(4)} ${rightCurrency}`
+              : `${rateValue.toFixed(4)} ${leftCurrency}`,
+          label: "外汇买卖",
+        },
+      ];
+    }
     const leftRate = getBankRate(bank.key, leftCurrency);
     const rightRate = getBankRate(bank.key, rightCurrency);
     const leftBuy =

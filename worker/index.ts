@@ -515,6 +515,8 @@ const KUNLUN_FOREX_PAGE =
   "https://www.klb.cn/kunlbank/490032/index.html";
 const CZCB_FOREX_API =
   "https://www.czcb.com.cn/eportal/ui?moduleId=a01f56dab7da4b97ae2509c155c7e6b4&pageId=851f19b310a145ceaf4f82318aff6eb2&portal.url=/portlet/whpj!queryData.portlet";
+const CZCB_CROSS_API =
+  "https://www.czcb.com.cn/eportal/ui?moduleId=6ec635aefd8742e8a3180e1263e67c99&pageId=986df8a761c6415196bd41ab91ea47f8&portal.url=/portlet/whpj!queryDataWh.portlet";
 const HANGZHOU_FOREX_PAGE =
   "https://www.hzbank.com.cn/hzyh/gjyw/bjfw24/whpj/index.html";
 const SHANGHAI_FOREX_API =
@@ -574,10 +576,12 @@ const BOC_CURRENCY_CODES: Record<string, string> = {
   瑞士法郎: "CHF",
   新西兰元: "NZD",
   泰国铢: "THB",
+  泰铢: "THB",
   韩国元: "KRW",
   澳门元: "MOP",
   新台币: "TWD",
   阿联酋迪拉姆: "AED",
+  迪拉姆: "AED",
   墨西哥比索: "MXN",
   瑞典克朗: "SEK",
   挪威克朗: "NOK",
@@ -587,11 +591,15 @@ const BOC_CURRENCY_CODES: Record<string, string> = {
   印度卢比: "INR",
   印尼卢比: "IDR",
   林吉特: "MYR",
+  马来西亚林吉特: "MYR",
   越南盾: "VND",
   南非兰特: "ZAR",
   巴西雷亚尔: "BRL",
   土耳其里拉: "TRY",
   沙特里亚尔: "SAR",
+  西非法郎: "XOF",
+  肯尼亚先令: "KES",
+  赞比亚克瓦查: "ZMW",
   波兰兹罗提: "PLN",
   捷克克朗: "CZK",
   匈牙利福林: "HUF",
@@ -691,6 +699,15 @@ type ForexBank = {
   source: string;
   updatedAt: string;
   rates: ForexRate[];
+  pairs?: ForexPair[];
+};
+
+type ForexPair = {
+  base: string;
+  quote: string;
+  buy: string;
+  sell: string;
+  updatedAt: string;
 };
 
 type BankKey =
@@ -1301,7 +1318,48 @@ async function fetchCzcbForex(): Promise<ForexBank> {
     });
   }
   if (!rates.length) throw new Error("稠州银行暂未返回牌价数据");
-  return { source: "浙江稠州商业银行外汇牌价", updatedAt, rates };
+  const crossResponse = await fetchWithTimeout(CZCB_CROSS_API, {
+    method: "POST",
+    headers: {
+      accept: "application/json, text/javascript, */*; q=0.01",
+      "accept-language": "zh-CN,zh;q=0.9",
+      "content-type": "application/x-www-form-urlencoded; charset=UTF-8",
+      origin: "https://www.czcb.com.cn",
+      referer: "https://www.czcb.com.cn/czcb/khfw/whmmckpj/index.html",
+      "x-requested-with": "XMLHttpRequest",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+    body: "pageNo=1&pageSize=100&curCodePair=",
+  });
+  const pairs: ForexPair[] = [];
+  if (crossResponse.ok) {
+    const crossPayload = (await crossResponse.json()) as {
+      result?: Record<string, unknown>[];
+    };
+    for (const row of crossPayload.result || []) {
+      const pairName = String(row.curCodePair || "");
+      const split = pairName.match(/^(.+?)兑(.+)$/);
+      if (!split) continue;
+      const base =
+        BOC_CURRENCY_CODES[split[1].replace(/\s+/g, "")] || "";
+      const quote =
+        BOC_CURRENCY_CODES[split[2].replace(/\s+/g, "")] || "";
+      if (!base || !quote) continue;
+      pairs.push({
+        base,
+        quote,
+        buy: normalizeRate(row.exchBid, 1),
+        sell: normalizeRate(row.exchOffer, 1),
+        updatedAt: String(row.ctreateDate || updatedAt),
+      });
+    }
+  }
+  return {
+    source: "浙江稠州商业银行外汇牌价",
+    updatedAt,
+    rates,
+    pairs,
+  };
 }
 
 async function fetchBohaiForex(): Promise<ForexBank> {
