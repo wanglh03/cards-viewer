@@ -1514,7 +1514,6 @@ async function handleForexApi(
       ["shengjing", "盛京银行", fetchShengjingForex],
       ["cbhb", "渤海银行", fetchBohaiForex],
       ["czcb", "浙江稠州商业银行", fetchCzcbForex],
-      ["klb", "昆仑银行", fetchKunlunForex],
       ["czb", "浙商银行", () => fetchKylcForex("czb")],
       ["cmbc", "中国民生银行", () => fetchKylcForex("cmbc")],
       ["citic", "中信银行", () => fetchKylcForex("citic")],
