@@ -506,6 +506,20 @@ const FOREX_CACHE_SECONDS = 55;
 const BROWSER_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
+async function fetchWithTimeout(
+  input: string,
+  init: RequestInit = {},
+  timeoutMs = 8_000,
+) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const BOC_CURRENCY_CODES: Record<string, string> = {
   美元: "USD",
   港币: "HKD",
@@ -665,7 +679,7 @@ function cookieHeader(cookies: string[]): string {
 }
 
 async function fetchCibForex(): Promise<ForexBank> {
-  const pageResponse = await fetch(CIB_FOREX_PAGE, {
+  const pageResponse = await fetchWithTimeout(CIB_FOREX_PAGE, {
     headers: {
       accept: "text/html,application/xhtml+xml",
       "accept-language": "zh-CN,zh;q=0.9",
@@ -688,7 +702,7 @@ async function fetchCibForex(): Promise<ForexBank> {
     "dataSet.sord": "asc",
   });
 
-  const listResponse = await fetch(`${CIB_FOREX_LIST}?${params}`, {
+  const listResponse = await fetchWithTimeout(`${CIB_FOREX_LIST}?${params}`, {
     headers: {
       accept: "application/json, text/javascript, */*; q=0.01",
       "accept-language": "zh-CN,zh;q=0.9",
@@ -755,7 +769,7 @@ function normalizeRate(value: unknown, unit: unknown = 100) {
 }
 
 async function fetchBocForex(): Promise<ForexBank> {
-  const response = await fetch(BOC_FOREX_PAGE, {
+  const response = await fetchWithTimeout(BOC_FOREX_PAGE, {
     headers: {
       accept: "text/html,application/xhtml+xml",
       "accept-language": "zh-CN,zh;q=0.9",
@@ -827,7 +841,7 @@ async function fetchAbcForex(): Promise<ForexBank> {
 }
 
 async function fetchAbcForexFrom(endpoint: string): Promise<ForexBank> {
-  const response = await fetch(endpoint, {
+  const response = await fetchWithTimeout(endpoint, {
     headers: {
       accept: "application/json",
       referer: "https://ewealth.abchina.com/ForeignExchange/ListPrice/",
@@ -869,7 +883,7 @@ async function fetchAbcForexFrom(endpoint: string): Promise<ForexBank> {
 }
 
 async function fetchIcbcForex(): Promise<ForexBank> {
-  const response = await fetch(ICBC_FOREX_API, {
+  const response = await fetchWithTimeout(ICBC_FOREX_API, {
     method: "POST",
     headers: {
       accept: "application/json",
@@ -921,7 +935,7 @@ function xmlField(block: string, tag: string) {
 }
 
 async function fetchCcbForex(): Promise<ForexBank> {
-  const response = await fetch(CCB_FOREX_XML, {
+  const response = await fetchWithTimeout(CCB_FOREX_XML, {
     headers: {
       accept: "application/xml,text/xml",
       referer: "https://wealth.ccb.com/chn/forex/exchange-quotations.shtml",
@@ -964,7 +978,7 @@ async function fetchCcbForex(): Promise<ForexBank> {
 }
 
 async function fetchBocomForex(): Promise<ForexBank> {
-  const response = await fetch(BOCOM_FOREX_API, {
+  const response = await fetchWithTimeout(BOCOM_FOREX_API, {
     headers: {
       accept: "application/json,text/plain,*/*",
       referer:
@@ -1006,7 +1020,7 @@ async function fetchBocomForex(): Promise<ForexBank> {
 }
 
 async function fetchPsbcForex(): Promise<ForexBank> {
-  const response = await fetch(PSBC_FOREX_API, {
+  const response = await fetchWithTimeout(PSBC_FOREX_API, {
     headers: {
       accept: "application/javascript,text/plain,*/*",
       referer: "https://www.psbc.com/cn/common/bjfw/whpjcx/",

@@ -1,6 +1,5 @@
 import { ArrowRightLeft, ExternalLink, RefreshCw } from "lucide-react";
 import {
-  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -8,6 +7,7 @@ import {
   useState,
 } from "react";
 import { PageHeading, Shell } from "../components/Shell";
+import { SmartImage } from "../components/SmartImage";
 import { Spinner } from "../components/ui";
 
 type ForexRate = {
@@ -34,47 +34,52 @@ type ForexPayload = {
   errors: string[];
 };
 
-const BANKS: { key: BankKey; label: string; short: string; url: string }[] = [
+const BANKS: {
+  key: BankKey;
+  label: string;
+  logoUrl: string;
+  url: string;
+}[] = [
   {
     key: "cib",
     label: "兴业银行",
-    short: "兴业",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/兴业银行.svg",
     url: "https://www.cib.com.cn/cn/homepage/FinServ/Info/foreign.html",
   },
   {
     key: "boc",
     label: "中国银行",
-    short: "中行",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国银行.svg",
     url: "https://www.boc.cn/sourcedb/whpj/",
   },
   {
     key: "abc",
-    label: "农业银行",
-    short: "农行",
+    label: "中国农业银行",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国农业银行.ico",
     url: "https://ewealth.abchina.com/ForeignExchange/ListPrice/",
   },
   {
     key: "icbc",
-    label: "工商银行",
-    short: "工行",
+    label: "中国工商银行",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国工商银行.png",
     url: "https://www.icbc.com.cn/ICBC/%E9%87%91%E8%9E%8D%E4%BF%A1%E6%81%AF/%E8%A1%8C%E6%83%85%E6%95%B0%E6%8D%AE/%E4%BA%BA%E6%B0%91%E5%B8%81%E5%8D%B3%E6%9C%9F%E5%A4%96%E6%B1%87%E7%89%8C%E4%BB%B7/",
   },
   {
     key: "ccb",
-    label: "建设银行",
-    short: "建行",
+    label: "中国建设银行",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国建设银行.svg",
     url: "https://wealth.ccb.com/chn/forex/exchange-quotations.shtml",
   },
   {
     key: "bocom",
     label: "交通银行",
-    short: "交行",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/交通银行.svg",
     url: "https://www.bankcomm.com/BankCommSite/shtml/jyjr/cn/7158/7161/8091/list.shtml",
   },
   {
     key: "psbc",
-    label: "邮储银行",
-    short: "邮储",
+    label: "中国邮政储蓄银行",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国邮政储蓄银行.svg",
     url: "https://www.psbc.com/cn/common/bjfw/whpjcx/",
   },
 ];
@@ -149,14 +154,26 @@ function discountedCibRate(rate: ForexRate): ForexRate | null {
   const buy = rateNumber(rate.spotBuy);
   const sell = rateNumber(rate.spotSell);
   if (buy === null || sell === null) return null;
-  const mid = (buy + sell) / 2;
+  const cashBuy = rateNumber(rate.cashBuy);
+  const cashSell = rateNumber(rate.cashSell);
+  const discount = (bid: number, ask: number) => {
+    const mid = (bid + ask) / 2;
+    return {
+      buy: (mid - (mid - bid) / 2).toFixed(4).replace(/\.?0+$/, ""),
+      sell: (mid + (ask - mid) / 2).toFixed(4).replace(/\.?0+$/, ""),
+    };
+  };
+  const spot = discount(buy, sell);
+  const cash =
+    cashBuy !== null && cashSell !== null
+      ? discount(cashBuy, cashSell)
+      : { buy: "", sell: "" };
   return {
     ...rate,
-    name: `${rate.name}（点差五折）`,
-    spotBuy: (mid - (mid - buy) / 2).toFixed(4).replace(/\.?0+$/, ""),
-    spotSell: (mid + (sell - mid) / 2).toFixed(4).replace(/\.?0+$/, ""),
-    cashBuy: "",
-    cashSell: "",
+    spotBuy: spot.buy,
+    spotSell: spot.sell,
+    cashBuy: cash.buy,
+    cashSell: cash.sell,
   };
 }
 
@@ -176,6 +193,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     "settle",
   );
   const [calcAmount, setCalcAmount] = useState("1000");
+  const [viewMode, setViewMode] = useState<"banks" | "price">("banks");
   const busyRef = useRef(false);
 
   const load = useCallback(async () => {
@@ -262,6 +280,30 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const selectedCode = selected || "—";
   const cibRate = banks?.cib?.rates.find((rate) => rate.code === selected);
   const promoRate = cibRate ? discountedCibRate(cibRate) : null;
+  const displayRates = selectedRates.map((rate, index) =>
+    BANKS[index].key === "cib" && promoRate ? promoRate : rate,
+  );
+  const bankRows = BANKS.map((bank, index) => ({
+    bank,
+    bankData: banks?.[bank.key],
+    rate: displayRates[index],
+    isPromo: bank.key === "cib" && Boolean(promoRate),
+  }));
+  const priceColumns = RATE_COLUMNS.map((column) =>
+    bankRows
+      .map((row) => ({
+        row,
+        value: row.rate ? rateNumber(row.rate[column.key]) : null,
+      }))
+      .filter(
+        (item): item is { row: (typeof bankRows)[number]; value: number } =>
+          item.value !== null,
+      )
+      .sort((a, b) =>
+        column.higherIsBetter ? b.value - a.value : a.value - b.value,
+      ),
+  );
+  const priceRowCount = Math.max(0, ...priceColumns.map((items) => items.length));
   const calcRate = promoRate
     ? rateNumber(
         calcDirection === "settle" ? promoRate.spotBuy : promoRate.spotSell,
@@ -325,13 +367,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               onChange={(event) => selectCurrency(event.target.value)}
               aria-label="选择货币"
             >
-              {options.map((code) => {
-                return (
-                  <option key={code} value={code}>
-                    {code} · {currencyName(code)}
-                  </option>
-                );
-              })}
+              {options.map((code) => (
+                <option key={code} value={code}>
+                  {code} · {currencyName(code)}
+                </option>
+              ))}
             </select>
           </label>
           <div className="flex items-center gap-3 text-xs text-muted">
@@ -376,223 +416,295 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
         </div>
       ) : data ? (
         <>
-          <section className="panel mt-3 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-line bg-soft/60 text-xs text-muted">
-                  <th className="px-4 py-3 text-left font-semibold">银行</th>
-                  {RATE_COLUMNS.map((column) => (
-                    <th
-                      key={column.key}
-                      className="px-4 py-3 text-right font-semibold"
-                    >
-                      {column.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {BANKS.map((bank, bankIndex) => {
-                  const bankData = banks?.[bank.key];
-                  const rate = selectedRates[bankIndex];
-                  return (
-                    <Fragment key={bank.key}>
-                      <tr className="border-b border-line/70 last:border-0">
-                        <td className="px-4 py-4">
-                          <div className="flex items-center gap-2">
-                            <span className="font-semibold text-ink">
-                              {bank.label}
-                            </span>
-                            <a
-                              className="text-muted transition hover:text-accent"
-                              href={bank.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              aria-label={`打开${bank.label}官网牌价`}
-                            >
-                              <ExternalLink size={13} />
-                            </a>
-                          </div>
-                          <p className="mt-1 text-xs text-muted">
-                            {bankData?.updatedAt
-                              ? `公布：${bankData.updatedAt}`
-                              : "暂无数据"}
-                          </p>
-                        </td>
-                        {RATE_COLUMNS.map((column) => {
-                          const best = bestValue(
-                            selectedRates,
-                            column.key,
-                            column.higherIsBetter,
-                          );
-                          const value = rate
-                            ? rateNumber(rate[column.key])
-                            : null;
-                          const isBest = value !== null && best === value;
-                          return (
-                            <td
-                              key={column.key}
-                              className={`px-4 py-4 text-right font-mono ${
-                                isBest
-                                  ? "bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                  : ""
-                              }`}
-                            >
-                              <span>
-                                {rate ? formatRate(rate[column.key]) : "—"}
-                              </span>
-                              {isBest && (
-                                <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
-                                  较优
-                                </span>
-                              )}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                      {bank.key === "cib" && promoRate && (
-                        <tr className="border-b border-line/70 bg-amber-50/50 dark:bg-amber-950/20">
-                          <td className="px-4 py-4">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-semibold text-ink">
-                                兴业银行
-                              </span>
-                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
-                                （点差五折）
-                              </span>
-                            </div>
-                            <p className="mt-1 text-xs text-muted">
-                              {banks?.cib?.updatedAt
-                                ? `公布：${banks?.cib?.updatedAt}`
-                                : ""}
-                            </p>
-                          </td>
-                          <td className="px-4 py-4 text-right font-mono font-bold text-amber-800 dark:text-amber-300">
-                            {promoRate.spotBuy}
-                          </td>
-                          <td className="px-4 py-4 text-right font-mono font-bold text-amber-800 dark:text-amber-300">
-                            {promoRate.spotSell}
-                          </td>
-                          <td className="px-4 py-4 text-right font-mono text-muted">
-                            —
-                          </td>
-                          <td className="px-4 py-4 text-right font-mono text-muted">
-                            —
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-xs text-muted">
-            <span>
-              牌价以外币 100 为单位；“较优”为同列中更有利的价格，仅供参考。
-            </span>
-            <span>实际成交价以各银行网点为准。</span>
-          </div>
-        </section>
-        {promoRate ? (
-          <section className="panel mt-3 p-4 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
+          {promoRate ? (
+            <section className="panel mt-3 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-ink">结售汇计算</h2>
-                <p className="mt-1 text-xs text-muted">
-                  按兴业银行点差五折优惠价估算，金额可自定义。
-                </p>
+                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                  兴业银行 · 点差五折
+                </span>
               </div>
-              <span className="rounded-full bg-accent/10 px-3 py-1 text-xs font-bold text-accent-ink">
-                {selectedCode} · {selectedName}
-              </span>
-            </div>
 
-            <div className="mt-4 grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-              <div>
-                <div className="flex gap-1 rounded-lg bg-soft p-1 text-sm font-semibold">
-                  <button
-                    type="button"
-                    className={`flex-1 rounded-md px-3 py-2 transition ${
-                      calcDirection === "settle"
-                        ? "bg-surface text-ink shadow-sm"
-                        : "text-muted"
-                    }`}
-                    onClick={() => setCalcDirection("settle")}
-                    aria-pressed={calcDirection === "settle"}
-                  >
-                    结汇
-                  </button>
-                  <button
-                    type="button"
-                    className={`flex-1 rounded-md px-3 py-2 transition ${
-                      calcDirection === "sell"
-                        ? "bg-surface text-ink shadow-sm"
-                        : "text-muted"
-                    }`}
-                    onClick={() => setCalcDirection("sell")}
-                    aria-pressed={calcDirection === "sell"}
-                  >
-                    售汇
-                  </button>
+              <div className="mt-3 grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                <div className="rounded-xl border border-line p-3">
+                  <p className="text-xs font-semibold text-muted">金额</p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      className="min-w-0 flex-1 bg-transparent font-mono text-2xl font-bold text-ink outline-none"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={calcAmount}
+                      onChange={(event) => setCalcAmount(event.target.value)}
+                      aria-label={`结售汇金额（${calcInputCurrency}）`}
+                    />
+                    <span className="shrink-0 rounded bg-soft px-2 py-1 text-xs font-bold text-muted">
+                      {calcInputCurrency}
+                    </span>
+                  </div>
                 </div>
-                <label className="mt-3 block text-xs font-semibold text-muted">
-                  金额（{calcInputCurrency}）
-                  <input
-                    className="control mt-1.5 text-base"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    inputMode="decimal"
-                    value={calcAmount}
-                    onChange={(event) => setCalcAmount(event.target.value)}
-                    aria-label={`结售汇金额（${calcInputCurrency}）`}
-                  />
-                </label>
-              </div>
 
-              <div className="flex items-center justify-center md:pb-1">
                 <button
                   type="button"
-                  className="quiet-button min-h-10"
+                  className="grid size-10 place-items-center self-center rounded-full border border-line bg-surface text-muted transition hover:border-accent/60 hover:text-accent-ink"
                   onClick={() =>
                     setCalcDirection((direction) =>
                       direction === "settle" ? "sell" : "settle",
                     )
                   }
-                  aria-label="交换两侧货币"
+                  aria-label="切换结汇/售汇方向"
+                  title="切换结汇/售汇方向"
                 >
-                  <ArrowRightLeft size={15} />
-                  交换
+                  <ArrowRightLeft
+                    size={16}
+                    className={calcDirection === "sell" ? "rotate-180" : ""}
+                  />
                 </button>
+
+                <div className="rounded-xl bg-soft p-3">
+                  <p className="text-xs font-semibold text-muted">
+                    可兑换 · {calcDirection === "settle" ? "结汇" : "售汇"}
+                  </p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <p className="min-w-0 flex-1 break-words font-mono text-2xl font-bold text-ink">
+                      {calcResult !== null ? formatAmount(calcResult) : "—"}
+                    </p>
+                    <span className="shrink-0 rounded bg-surface px-2 py-1 text-xs font-bold text-muted">
+                      {calcOutputCurrency}
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              <div className="rounded-xl bg-soft p-4">
-                <p className="text-xs font-semibold text-muted">可兑换</p>
-                <p className="mt-1 break-words font-mono text-2xl font-bold text-ink">
-                  {calcResult !== null ? formatAmount(calcResult) : "—"}
-                  <span className="ml-1 text-sm font-semibold text-muted">
-                    {calcOutputCurrency}
-                  </span>
-                </p>
-                <p className="mt-2 text-xs text-muted">
-                  {calcDirection === "settle"
-                    ? `1 ${selectedCode} = ${calcRate !== null ? (calcRate / 100).toFixed(4) : "—"} CNY`
-                    : `1 CNY = ${calcRate !== null ? (100 / calcRate).toFixed(4) : "—"} ${selectedCode}`}
-                </p>
-              </div>
+              <p className="mt-3 text-xs text-muted">
+                结汇：外币换人民币，按优惠现汇买入价；售汇：人民币换外币，按优惠现汇卖出价。箭头可交换方向。
+              </p>
+            </section>
+          ) : (
+            <section className="panel mt-3 p-4 text-sm text-muted sm:p-5">
+              当前货币暂无兴业银行优惠牌价，无法计算。
+            </section>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-full border border-line bg-soft p-1 text-xs font-semibold">
+              <button
+                type="button"
+                className={`rounded-full px-3 py-1.5 transition ${
+                  viewMode === "banks"
+                    ? "bg-surface text-ink shadow-sm"
+                    : "text-muted"
+                }`}
+                onClick={() => setViewMode("banks")}
+                aria-pressed={viewMode === "banks"}
+              >
+                各银行
+              </button>
+              <button
+                type="button"
+                className={`rounded-full px-3 py-1.5 transition ${
+                  viewMode === "price"
+                    ? "bg-surface text-ink shadow-sm"
+                    : "text-muted"
+                }`}
+                onClick={() => setViewMode("price")}
+                aria-pressed={viewMode === "price"}
+              >
+                按价格查看
+              </button>
             </div>
+            <span className="text-xs text-muted">
+              {viewMode === "price"
+                ? "每列按价格最优排序"
+                : "同一货币下对比七家银行"}
+            </span>
+          </div>
 
-            <p className="mt-3 text-xs text-muted">
-              结汇：外币换人民币，按优惠现汇买入价；售汇：人民币换外币，按优惠现汇卖出价。结果仅供参考。
-            </p>
-          </section>
-        ) : (
-          <section className="panel mt-3 p-4 text-sm text-muted sm:p-5">
-            当前货币暂无兴业银行优惠牌价，无法计算。
-          </section>
-        )}
+          {viewMode === "banks" ? (
+            <section className="panel mt-3 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-line bg-soft/60 text-xs text-muted">
+                      <th className="px-4 py-3 text-left font-semibold">银行</th>
+                      {RATE_COLUMNS.map((column) => (
+                        <th
+                          key={column.key}
+                          className="px-4 py-3 text-right font-semibold"
+                        >
+                          {column.label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bankRows.map(
+                      ({ bank, bankData, rate, isPromo }) => (
+                        <tr
+                          key={bank.key}
+                          className={`border-b border-line/70 last:border-0 ${
+                            isPromo
+                              ? "bg-amber-50/40 dark:bg-amber-950/20"
+                              : ""
+                          }`}
+                        >
+                          <td className="px-4 py-4">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <SmartImage
+                                src={bank.logoUrl}
+                                alt=""
+                                className="size-5 shrink-0"
+                                imgClassName="size-full object-contain"
+                                spinnerSize={10}
+                              />
+                              <span className="font-semibold text-ink">
+                                {bank.label}
+                              </span>
+                              {isPromo && (
+                                <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                                  （点差五折）
+                                </span>
+                              )}
+                              <a
+                                className="shrink-0 text-muted transition hover:text-accent"
+                                href={bank.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label={`打开${bank.label}官网牌价`}
+                              >
+                                <ExternalLink size={13} />
+                              </a>
+                            </div>
+                            <p className="mt-1 text-xs text-muted">
+                              {bankData?.updatedAt
+                                ? `公布：${bankData.updatedAt}`
+                                : "暂无数据"}
+                            </p>
+                          </td>
+                          {RATE_COLUMNS.map((column) => {
+                            const best = bestValue(
+                              displayRates,
+                              column.key,
+                              column.higherIsBetter,
+                            );
+                            const value = rate
+                              ? rateNumber(rate[column.key])
+                              : null;
+                            const isBest = value !== null && best === value;
+                            return (
+                              <td
+                                key={column.key}
+                                className={`px-4 py-4 text-right font-mono ${
+                                  isBest
+                                    ? "bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                    : ""
+                                }`}
+                              >
+                                <span>
+                                  {rate ? formatRate(rate[column.key]) : "—"}
+                                </span>
+                                {isBest && (
+                                  <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
+                                    最优
+                                  </span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ),
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-xs text-muted">
+                <span>
+                  牌价以外币 100 为单位；兴业银行按点差五折价格参与比较。
+                </span>
+                <span>实际成交价以各银行网点为准。</span>
+              </div>
+            </section>
+          ) : (
+            <section className="panel mt-3 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] table-fixed border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-line bg-soft/60 text-xs text-muted">
+                      {RATE_COLUMNS.map((column) => (
+                        <th
+                          key={column.key}
+                          className="w-1/4 px-3 py-3 text-left font-semibold"
+                        >
+                          {column.label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: priceRowCount }).map((_, rank) => (
+                      <tr
+                        key={rank}
+                        className="border-b border-line/70 last:border-0"
+                      >
+                        {priceColumns.map((items, columnIndex) => {
+                          const item = items[rank];
+                          const column = RATE_COLUMNS[columnIndex];
+                          return (
+                            <td
+                              key={column.key}
+                              className={`px-3 py-3 align-top ${
+                                rank === 0
+                                  ? "bg-emerald-50/60 dark:bg-emerald-950/20"
+                                  : ""
+                              }`}
+                            >
+                              {item ? (
+                                <div className="flex min-w-0 flex-col gap-1">
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    <SmartImage
+                                      src={item.row.bank.logoUrl}
+                                      alt=""
+                                      className="size-4 shrink-0"
+                                      imgClassName="size-full object-contain"
+                                      spinnerSize={8}
+                                    />
+                                    <span className="min-w-0 break-words text-[11px] font-semibold text-muted">
+                                      {item.row.bank.label}
+                                    </span>
+                                    {item.row.isPromo && (
+                                      <span className="shrink-0 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                                        五折
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="font-mono font-bold text-ink">
+                                      {formatRate(
+                                        item.row.rate?.[column.key] || "",
+                                      )}
+                                    </span>
+                                    {rank === 0 && (
+                                      <span className="rounded bg-emerald-100 px-1 py-0.5 text-[9px] font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
+                                        最优
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              ) : null}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="border-t border-line px-4 py-3 text-xs text-muted">
+                四列分别按价格最优排序，方格内为对应银行和价格。
+              </div>
+            </section>
+          )}
         </>
       ) : null}
     </Shell>
