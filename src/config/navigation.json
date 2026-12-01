@@ -27,7 +27,8 @@
       "children": [
         { "label": "卡号计算", "url": "/luhn" },
         { "label": "利息计算", "url": "/interest" },
-        { "label": "取款手续费", "url": "/withdrawal" }
+        { "label": "取款手续费", "url": "/withdrawal" },
+        { "label": "外汇牌价", "url": "/forex" }
       ]
     },
     {

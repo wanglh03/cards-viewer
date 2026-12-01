@@ -486,9 +486,188 @@ async function handleDealsApi(
   return apiJson({ deal });
 }
 
+const CIB_FOREX_PAGE =
+  "https://personalbank.cib.com.cn/pers/main/pubinfo/ifxQuotationQuery.do";
+const CIB_FOREX_LIST =
+  "https://personalbank.cib.com.cn/pers/main/pubinfo/ifxQuotationQuery/list";
+const FOREX_CACHE_URL = "https://cards-viewer.internal/api/forex";
+const FOREX_CACHE_SECONDS = 55;
+const BROWSER_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+
+type ForexRate = {
+  name: string;
+  code: string;
+  unit: string;
+  spotBuy: string;
+  spotSell: string;
+  cashBuy: string;
+  cashSell: string;
+};
+
+type ForexPayload = {
+  source: string;
+  updatedAt: string;
+  fetchedAt: string;
+  rates: ForexRate[];
+};
+
+function responseCookies(headers: Headers): string[] {
+  const withCookies = headers as Headers & {
+    getSetCookie?: () => string[];
+  };
+  if (typeof withCookies.getSetCookie === "function") {
+    return withCookies.getSetCookie();
+  }
+  const raw = headers.get("set-cookie");
+  return raw ? raw.split(/,(?=[^;,\s]+=)/) : [];
+}
+
+function cookieHeader(cookies: string[]): string {
+  return cookies
+    .map((cookie) => cookie.split(";")[0]?.trim() || "")
+    .filter(Boolean)
+    .join("; ");
+}
+
+async function fetchCibForex(): Promise<ForexPayload> {
+  const pageResponse = await fetch(CIB_FOREX_PAGE, {
+    headers: {
+      accept: "text/html,application/xhtml+xml",
+      "accept-language": "zh-CN,zh;q=0.9",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+    redirect: "follow",
+  });
+  if (!pageResponse.ok) {
+    throw new Error(`牌价页面请求失败（${pageResponse.status}）`);
+  }
+
+  const html = await pageResponse.text();
+  const cookie = cookieHeader(responseCookies(pageResponse.headers));
+  const params = new URLSearchParams({
+    _search: "false",
+    "dataSet.nd": String(Date.now()),
+    "dataSet.rows": "80",
+    "dataSet.page": "1",
+    "dataSet.sidx": "",
+    "dataSet.sord": "asc",
+  });
+
+  const listResponse = await fetch(`${CIB_FOREX_LIST}?${params}`, {
+    headers: {
+      accept: "application/json, text/javascript, */*; q=0.01",
+      "accept-language": "zh-CN,zh;q=0.9",
+      referer: CIB_FOREX_PAGE,
+      "user-agent": BROWSER_USER_AGENT,
+      ...(cookie ? { cookie } : {}),
+    },
+  });
+  if (!listResponse.ok) {
+    throw new Error(`牌价数据请求失败（${listResponse.status}）`);
+  }
+
+  const payload = (await listResponse.json()) as {
+    rows?: { cell?: unknown[] }[];
+  };
+  const rows = Array.isArray(payload.rows) ? payload.rows : [];
+  const rates = rows
+    .map((row) => (Array.isArray(row.cell) ? row.cell : []))
+    .filter((cell) => cell.length >= 7)
+    .map((cell) => ({
+      name: String(cell[0] ?? ""),
+      code: String(cell[1] ?? ""),
+      unit: String(cell[2] ?? ""),
+      spotBuy: String(cell[3] ?? ""),
+      spotSell: String(cell[4] ?? ""),
+      cashBuy: String(cell[5] ?? ""),
+      cashSell: String(cell[6] ?? ""),
+    }));
+
+  if (!rates.length) {
+    throw new Error("兴业银行暂未返回牌价数据");
+  }
+
+  const updatedAt =
+    html.match(/日期：\s*([^<]+)/)?.[1]?.trim() ||
+    new Date().toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" });
+
+  return {
+    source: "兴业银行人民币对外币牌价",
+    updatedAt,
+    fetchedAt: new Date().toISOString(),
+    rates,
+  };
+}
+
+async function handleForexApi(
+  request: Request,
+  ctx: ExecutionContext,
+): Promise<Response> {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders() });
+  }
+  if (request.method !== "GET") return methodNotAllowed();
+
+  const cache = caches.default;
+  const cacheKey = new Request(FOREX_CACHE_URL, { method: "GET" });
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    const headers = new Headers(cached.headers);
+    headers.set("x-forex-cache", "HIT");
+    return new Response(cached.body, { status: cached.status, headers });
+  }
+
+  try {
+    const payload = await fetchCibForex();
+    const response = new Response(JSON.stringify(payload), {
+      headers: {
+        ...Object.fromEntries(corsHeaders()),
+        "cache-control": `public, max-age=${FOREX_CACHE_SECONDS}`,
+        "content-type": "application/json; charset=utf-8",
+        "x-forex-cache": "MISS",
+      },
+    });
+    ctx.waitUntil(
+      cache.put(
+        cacheKey,
+        new Response(JSON.stringify(payload), {
+          headers: {
+            "cache-control": `public, max-age=${FOREX_CACHE_SECONDS}`,
+            "content-type": "application/json; charset=utf-8",
+          },
+        }),
+      ),
+    );
+    return response;
+  } catch (error) {
+    return new Response(
+      JSON.stringify({
+        error:
+          error instanceof Error ? error.message : "外汇牌价获取失败，请稍后重试。",
+      }),
+      {
+        status: 502,
+        headers: {
+          ...Object.fromEntries(corsHeaders()),
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+        },
+      },
+    );
+  }
+}
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: Env,
+    ctx: ExecutionContext,
+  ): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === "/api/forex") {
+      return handleForexApi(request, ctx);
+    }
     const dealsMatch = url.pathname.match(/^\/api\/deals(?:\/([^/]+))?\/?$/);
     if (dealsMatch) {
       return handleDealsApi(request, env as DealsEnv, dealsMatch[1]);
