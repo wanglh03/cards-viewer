@@ -189,10 +189,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [countdown, setCountdown] = useState(60);
-  const [calcDirection, setCalcDirection] = useState<"settle" | "sell">(
-    "settle",
+  const [calcDirection, setCalcDirection] = useState<"purchase" | "settle">(
+    "purchase",
   );
-  const [calcAmount, setCalcAmount] = useState("1000");
+  const [leftAmount, setLeftAmount] = useState("1000");
+  const [rightAmount, setRightAmount] = useState("");
   const [viewMode, setViewMode] = useState<"banks" | "price">("banks");
   const busyRef = useRef(false);
 
@@ -306,21 +307,45 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const priceRowCount = Math.max(0, ...priceColumns.map((items) => items.length));
   const calcRate = promoRate
     ? rateNumber(
-        calcDirection === "settle" ? promoRate.spotBuy : promoRate.spotSell,
+        calcDirection === "purchase"
+          ? promoRate.spotSell
+          : promoRate.spotBuy,
       )
     : null;
-  const calcAmountNumber = Number.parseFloat(calcAmount);
-  const calcResult =
-    calcRate !== null &&
-    Number.isFinite(calcAmountNumber) &&
-    calcAmountNumber >= 0
-      ? calcDirection === "settle"
-        ? (calcAmountNumber * calcRate) / 100
-        : (calcAmountNumber / calcRate) * 100
-      : null;
-  const calcInputCurrency = calcDirection === "settle" ? selectedCode : "CNY";
-  const calcOutputCurrency =
-    calcDirection === "settle" ? "CNY" : selectedCode;
+  const leftAmountNumber = Number.parseFloat(leftAmount);
+  const calcLeftCurrency = "CNY";
+  const calcRightCurrency = selectedCode;
+
+  useEffect(() => {
+    if (calcRate === null || !Number.isFinite(leftAmountNumber)) {
+      setRightAmount("");
+      return;
+    }
+    setRightAmount(((leftAmountNumber / calcRate) * 100).toFixed(2));
+    // Recalculate only when the currency or direction changes; editing the
+    // left field is handled directly by updateLeft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, calcDirection, promoRate?.spotBuy, promoRate?.spotSell]);
+
+  function updateLeftAmount(value: string) {
+    setLeftAmount(value);
+    const parsed = Number.parseFloat(value);
+    setRightAmount(
+      calcRate !== null && Number.isFinite(parsed)
+        ? ((parsed / calcRate) * 100).toFixed(2)
+        : "",
+    );
+  }
+
+  function updateRightAmount(value: string) {
+    setRightAmount(value);
+    const parsed = Number.parseFloat(value);
+    setLeftAmount(
+      calcRate !== null && Number.isFinite(parsed)
+        ? ((parsed * calcRate) / 100).toFixed(2)
+        : "",
+    );
+  }
 
   function currencyName(code: string) {
     for (const bank of BANKS) {
@@ -357,43 +382,6 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
         }
       />
 
-      <section className="panel p-4 sm:p-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <label className="block w-full max-w-sm text-sm font-semibold">
-            选择货币
-            <select
-              className="control mt-1.5"
-              value={selected}
-              onChange={(event) => selectCurrency(event.target.value)}
-              aria-label="选择货币"
-            >
-              {options.map((code) => (
-                <option key={code} value={code}>
-                  {code} · {currencyName(code)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="flex items-center gap-3 text-xs text-muted">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-emerald-500" />
-              {countdown > 0 ? `${countdown} 秒后刷新` : "正在刷新"}
-            </span>
-            {data?.fetchedAt && (
-              <span>页面更新：{formatFetchedAt(data.fetchedAt)}</span>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-          <span className="rounded-full bg-accent/10 px-3 py-1 font-mono text-sm font-bold text-accent-ink">
-            {selectedCode}
-          </span>
-          <span className="text-lg font-bold text-ink">{selectedName}</span>
-          <span className="text-xs text-muted">单位：100</span>
-        </div>
-      </section>
-
       {error && (
         <div className="mt-3 rounded-lg border border-amber-200/60 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
           {error}
@@ -416,76 +404,113 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
         </div>
       ) : data ? (
         <>
-          {promoRate ? (
-            <section className="panel mt-3 p-4 sm:p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+          <section className="panel mt-3 p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
                 <h2 className="text-base font-bold text-ink">结售汇计算</h2>
-                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
-                  兴业银行 · 点差五折
+                <p className="mt-1 text-xs text-muted">
+                  按兴业银行点差五折优惠价，两侧金额均可修改。
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                <span className="rounded-full bg-accent/10 px-3 py-1 font-mono font-bold text-accent-ink">
+                  {selectedCode} · {selectedName}
                 </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  {countdown > 0 ? `${countdown} 秒后刷新` : "正在刷新"}
+                </span>
+                {data?.fetchedAt && (
+                  <span>页面更新：{formatFetchedAt(data.fetchedAt)}</span>
+                )}
               </div>
+            </div>
 
-              <div className="mt-3 grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-                <div className="rounded-xl border border-line p-3">
-                  <p className="text-xs font-semibold text-muted">金额</p>
-                  <div className="mt-1 flex items-center gap-2">
-                    <input
-                      className="min-w-0 flex-1 bg-transparent font-mono text-2xl font-bold text-ink outline-none"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      inputMode="decimal"
-                      value={calcAmount}
-                      onChange={(event) => setCalcAmount(event.target.value)}
-                      aria-label={`结售汇金额（${calcInputCurrency}）`}
-                    />
-                    <span className="shrink-0 rounded bg-soft px-2 py-1 text-xs font-bold text-muted">
-                      {calcInputCurrency}
-                    </span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  className="grid size-10 place-items-center self-center rounded-full border border-line bg-surface text-muted transition hover:border-accent/60 hover:text-accent-ink"
-                  onClick={() =>
-                    setCalcDirection((direction) =>
-                      direction === "settle" ? "sell" : "settle",
-                    )
-                  }
-                  aria-label="切换结汇/售汇方向"
-                  title="切换结汇/售汇方向"
-                >
-                  <ArrowRightLeft
-                    size={16}
-                    className={calcDirection === "sell" ? "rotate-180" : ""}
+            <div className="mt-3 grid items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+              <div className="rounded-xl border border-line p-3">
+                <p className="text-xs font-semibold text-muted">
+                  金额 · {calcDirection === "purchase" ? "购汇" : "结汇"}
+                </p>
+                <div className="mt-1 flex items-center gap-2">
+                  <input
+                    className="min-w-0 flex-1 bg-transparent font-mono text-2xl font-bold text-ink outline-none"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={leftAmount}
+                    onChange={(event) =>
+                      updateLeftAmount(event.target.value)
+                    }
+                    aria-label={`金额（${calcLeftCurrency}）`}
                   />
-                </button>
-
-                <div className="rounded-xl bg-soft p-3">
-                  <p className="text-xs font-semibold text-muted">
-                    可兑换 · {calcDirection === "settle" ? "结汇" : "售汇"}
-                  </p>
-                  <div className="mt-1 flex items-center gap-2">
-                    <p className="min-w-0 flex-1 break-words font-mono text-2xl font-bold text-ink">
-                      {calcResult !== null ? formatAmount(calcResult) : "—"}
-                    </p>
-                    <span className="shrink-0 rounded bg-surface px-2 py-1 text-xs font-bold text-muted">
-                      {calcOutputCurrency}
-                    </span>
-                  </div>
+                  <span className="shrink-0 rounded bg-soft px-2 py-1 text-xs font-bold text-muted">
+                    {calcLeftCurrency}
+                  </span>
                 </div>
               </div>
 
-              <p className="mt-3 text-xs text-muted">
-                结汇：外币换人民币，按优惠现汇买入价；售汇：人民币换外币，按优惠现汇卖出价。箭头可交换方向。
+              <button
+                type="button"
+                className="grid size-10 place-items-center self-center rounded-full border border-line bg-surface text-muted transition hover:border-accent/60 hover:text-accent-ink"
+                onClick={() =>
+                  setCalcDirection((direction) =>
+                    direction === "purchase" ? "settle" : "purchase",
+                  )
+                }
+                aria-label="切换购汇/结汇方向"
+                title="切换购汇/结汇方向"
+              >
+                <ArrowRightLeft
+                  size={16}
+                  className={calcDirection === "settle" ? "rotate-180" : ""}
+                />
+              </button>
+
+              <div className="rounded-xl bg-soft p-3">
+                <p className="text-xs font-semibold text-muted">
+                  金额 · {calcDirection === "purchase" ? "购汇" : "结汇"}
+                </p>
+                <div className="mt-1 flex items-center gap-2">
+                  <input
+                    className="min-w-0 flex-1 bg-transparent font-mono text-2xl font-bold text-ink outline-none disabled:opacity-50"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={rightAmount}
+                    onChange={(event) =>
+                      updateRightAmount(event.target.value)
+                    }
+                    disabled={!promoRate}
+                    aria-label={`金额（${calcRightCurrency}）`}
+                  />
+                  <select
+                    className="max-w-24 shrink-0 rounded bg-surface px-1.5 py-1 text-xs font-bold text-ink outline-none"
+                    value={selected}
+                    onChange={(event) => selectCurrency(event.target.value)}
+                    aria-label="选择货币"
+                  >
+                    {options.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs text-muted">
+              购汇：人民币换外币（CNY → {selectedCode}）；结汇：外币换人民币（{selectedCode} → CNY）。
+              箭头切换方向，按兴业银行点差五折价估算。
+            </p>
+            {!promoRate && (
+              <p className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                当前货币暂无兴业银行优惠牌价，选择其他货币后可计算。
               </p>
-            </section>
-          ) : (
-            <section className="panel mt-3 p-4 text-sm text-muted sm:p-5">
-              当前货币暂无兴业银行优惠牌价，无法计算。
-            </section>
-          )}
+            )}
+          </section>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex rounded-full border border-line bg-soft p-1 text-xs font-semibold">
