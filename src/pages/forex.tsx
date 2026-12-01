@@ -152,6 +152,38 @@ function formatFetchedAt(value: string) {
   });
 }
 
+function pad2(value: string) {
+  return value.padStart(2, "0");
+}
+
+function formatBankTime(value: string) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  let match = text.match(
+    /^(\d{4})年(\d{1,2})月(\d{1,2})日.*?(\d{1,2}):(\d{2}):(\d{2})/,
+  );
+  if (match) {
+    return `${match[1]}-${pad2(match[2])}-${pad2(match[3])} ${pad2(match[4])}:${pad2(match[5])}:${pad2(match[6])}`;
+  }
+  match = text.match(
+    /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[T ](\d{1,2}):(\d{2}):(\d{2})/,
+  );
+  if (match) {
+    return `${match[1]}-${pad2(match[2])}-${pad2(match[3])} ${pad2(match[4])}:${pad2(match[5])}:${pad2(match[6])}`;
+  }
+  match = text.match(
+    /^(\d{4})(\d{2})(\d{2})\s*(\d{2})(\d{2})(\d{2})/,
+  );
+  if (match) {
+    return `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}:${match[6]}`;
+  }
+  return text;
+}
+
+function timeOnly(value: string) {
+  return formatBankTime(value).split(" ")[1] || "";
+}
+
 function bestValue(
   rates: (ForexRate | undefined)[],
   key: (typeof RATE_COLUMNS)[number]["key"],
@@ -656,7 +688,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             </div>
                             <p className="mt-1 text-xs text-muted">
                               {bankData?.updatedAt
-                                ? `公布：${bankData.updatedAt}`
+                                ? `公布：${formatBankTime(bankData.updatedAt)}`
                                 : bankData
                                   ? "已更新"
                                   : "暂无数据"}
@@ -783,6 +815,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                     >
                                       {formatRate(
                                         item.row.rate?.[column.key] || "",
+                                      )}
+                                    </span>
+                                    <span className="text-[9px] font-normal text-muted">
+                                      {timeOnly(
+                                        item.row.bankData?.updatedAt || "",
                                       )}
                                     </span>
                                     {rank === 0 && (
