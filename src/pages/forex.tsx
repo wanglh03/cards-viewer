@@ -56,7 +56,8 @@ type BankKey =
   | "shanghai"
   | "nanjing"
   | "guangzhou"
-  | "hsbc";
+  | "hsbc"
+  | "hangseng";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -268,6 +269,13 @@ const BANKS: {
     url: "https://www.services.cn-banking.hsbc.com.cn/PublicContent/common/rate/zh/exchange-rates.html",
   },
   {
+    key: "hangseng",
+    label: "恒生银行",
+    tag: "foreign",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/恒生銀行.svg",
+    url: "https://www.hangseng.com/zh-cn/personal/banking/rates/foreign-exchange-rates/",
+  },
+  {
     key: "hsbank",
     label: "徽商银行",
     tag: "city",
@@ -449,9 +457,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [countdown, setCountdown] = useState(60);
-  const [calcDirection, setCalcDirection] = useState<"purchase" | "settle">(
-    "purchase",
-  );
+  const [calcDirection, setCalcDirection] = useState<"ltr" | "rtl">("ltr");
+  const [leftCurrency, setLeftCurrency] = useState("CNY");
+  const [rightCurrency, setRightCurrency] = useState("HKD");
   const [leftAmount, setLeftAmount] = useState("1000");
   const [rightAmount, setRightAmount] = useState("");
   const [viewMode, setViewMode] = useState<"banks" | "price" | "bugs">(
@@ -526,9 +534,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const selected =
     urlCode && options.includes(urlCode)
       ? urlCode
-      : options.includes("USD")
-        ? "USD"
-        : options[0] || "";
+      : options.includes("HKD")
+        ? "HKD"
+        : options.includes("USD")
+          ? "USD"
+          : options[0] || "";
 
   useEffect(() => {
     if (!selected) return;
@@ -713,53 +723,144 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
-  const bestBuyQuote = bankRows.reduce<{
+  const currencyChoices = ["CNY", ...options.filter((code) => code !== "CNY")];
+  const getBankRate = (bankKey: BankKey, code: string) => {
+    const raw = banks?.[bankKey]?.rates.find((rate) => rate.code === code);
+    if (!raw) return null;
+    return bankKey === "cib" ? discountedCibRate(raw) : raw;
+  };
+  const pairQuotes = ORDERED_BANKS.flatMap((bank) => {
+    const leftRate = getBankRate(bank.key, leftCurrency);
+    const rightRate = getBankRate(bank.key, rightCurrency);
+    const leftBuy =
+      leftCurrency === "CNY"
+        ? 100
+        : leftRate
+          ? rateNumber(leftRate.spotBuy)
+          : null;
+    const leftSell =
+      leftCurrency === "CNY"
+        ? 100
+        : bank.key === "cib" && leftRate
+          ? rateNumber(leftRate.cashSell)
+          : leftRate
+            ? rateNumber(leftRate.spotSell)
+            : null;
+    const rightBuy =
+      rightCurrency === "CNY"
+        ? 100
+        : rightRate
+          ? rateNumber(rightRate.spotBuy)
+          : null;
+    const rightSell =
+      rightCurrency === "CNY"
+        ? 100
+        : bank.key === "cib" && rightRate
+          ? rateNumber(rightRate.cashSell)
+          : rightRate
+            ? rateNumber(rightRate.spotSell)
+            : null;
+    if (
+      leftBuy === null ||
+      leftSell === null ||
+      rightBuy === null ||
+      rightSell === null
+    ) {
+      return [];
+    }
+    const rightPerLeft =
+      leftCurrency === "CNY"
+        ? 100 / rightSell
+        : rightCurrency === "CNY"
+          ? leftBuy / 100
+          : leftBuy / rightSell;
+    const leftPerRight =
+      rightCurrency === "CNY"
+        ? 100 / leftSell
+        : leftCurrency === "CNY"
+          ? rightBuy / 100
+          : rightBuy / leftSell;
+    const rateText =
+      leftCurrency === "CNY"
+        ? calcDirection === "ltr"
+          ? String(rightSell)
+          : String(rightBuy)
+        : rightCurrency === "CNY"
+          ? calcDirection === "ltr"
+            ? String(leftBuy)
+            : String(leftSell)
+          : calcDirection === "ltr"
+            ? `1 ${leftCurrency} = ${rightPerLeft.toFixed(4)} ${rightCurrency}`
+            : `1 ${rightCurrency} = ${leftPerRight.toFixed(4)} ${leftCurrency}`;
+    return [
+      {
+        bank: bank.label,
+        rightPerLeft,
+        leftPerRight,
+        rateText,
+        label:
+          leftCurrency === "CNY"
+            ? calcDirection === "ltr"
+              ? "银行卖出(购汇)"
+              : "银行买入(结汇)"
+            : rightCurrency === "CNY"
+              ? calcDirection === "ltr"
+                ? "银行买入(结汇)"
+                : "银行卖出(购汇)"
+              : "兑换",
+      },
+    ];
+  });
+  const calcQuote = pairQuotes.reduce<{
     bank: string;
-    value: number;
-    rate: string;
-  } | null>((best, row) => {
-    const value = row.rate ? rateNumber(row.rate.spotBuy) : null;
-    if (value === null) return best;
-    return !best || value > best.value
-      ? { bank: row.bank.label, value, rate: row.rate!.spotBuy }
+    factor: number;
+    rateText: string;
+    label: string;
+  } | null>((best, quote) => {
+    const factor =
+      calcDirection === "ltr" ? quote.rightPerLeft : quote.leftPerRight;
+    return !best || factor > best.factor
+      ? {
+          bank: quote.bank,
+          factor,
+          rateText: quote.rateText,
+          label: quote.label,
+        }
       : best;
   }, null);
-  const bestSellQuote = bankRows.reduce<{
-    bank: string;
-    value: number;
-    rate: string;
-  } | null>((best, row) => {
-    const value = row.rate ? rateNumber(row.rate.spotSell) : null;
-    if (value === null) return best;
-    return !best || value < best.value
-      ? { bank: row.bank.label, value, rate: row.rate!.spotSell }
-      : best;
-  }, null);
-  const calcQuote =
-    calcDirection === "purchase" ? bestSellQuote : bestBuyQuote;
-  const calcRate = calcQuote?.value ?? null;
+  const calcFactor = calcQuote?.factor ?? null;
   const leftAmountNumber = Number.parseFloat(leftAmount);
-  const calcLeftCurrency = "CNY";
-  const calcRightCurrency = selectedCode;
+  const calcLeftCurrency = leftCurrency;
+  const calcRightCurrency = rightCurrency;
+  const directionLabel =
+    leftCurrency === "CNY" && rightCurrency !== "CNY"
+      ? calcDirection === "ltr"
+        ? "购汇"
+        : "结汇"
+      : rightCurrency === "CNY" && leftCurrency !== "CNY"
+        ? calcDirection === "ltr"
+          ? "结汇"
+          : "购汇"
+        : "兑换";
+  const convertLeft = (value: number) =>
+    calcFactor === null ? "" : (value * calcFactor).toFixed(2);
+  const convertRight = (value: number) =>
+    calcFactor === null ? "" : (value / calcFactor).toFixed(2);
 
   useEffect(() => {
-    if (calcRate === null || !Number.isFinite(leftAmountNumber)) {
+    if (calcFactor === null || !Number.isFinite(leftAmountNumber)) {
       setRightAmount("");
       return;
     }
-    setRightAmount(((leftAmountNumber / calcRate) * 100).toFixed(2));
-    // Recalculate only when the currency or direction changes; editing the
-    // left field is handled directly by updateLeft.
+    setRightAmount((leftAmountNumber * calcFactor).toFixed(2));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, calcDirection, calcRate]);
+  }, [leftCurrency, rightCurrency, calcDirection, calcFactor]);
 
   function updateLeftAmount(value: string) {
     setLeftAmount(value);
     const parsed = Number.parseFloat(value);
     setRightAmount(
-      calcRate !== null && Number.isFinite(parsed)
-        ? ((parsed / calcRate) * 100).toFixed(2)
-        : "",
+      Number.isFinite(parsed) ? convertLeft(parsed) : "",
     );
   }
 
@@ -767,13 +868,12 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     setRightAmount(value);
     const parsed = Number.parseFloat(value);
     setLeftAmount(
-      calcRate !== null && Number.isFinite(parsed)
-        ? ((parsed * calcRate) / 100).toFixed(2)
-        : "",
+      Number.isFinite(parsed) ? convertRight(parsed) : "",
     );
   }
 
   function currencyName(code: string) {
+    if (code === "CNY") return "人民币";
     for (const bank of ORDERED_BANKS) {
       const name = banks?.[bank.key]?.rates.find(
         (rate) => rate.code === code,
@@ -788,6 +888,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     history.pushState(null, "", `/forex/${code}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function selectRightCurrency(code: string) {
+    setRightCurrency(code);
+    if (code !== "CNY" && options.includes(code)) selectCurrency(code);
   }
 
   return (
@@ -868,34 +973,43 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                     }
                     aria-label={`金额（${calcLeftCurrency}）`}
                   />
-                  <span className="shrink-0 rounded bg-soft px-2 py-1 text-xs font-bold text-muted">
-                    {calcLeftCurrency}
-                  </span>
+                  <select
+                    className="w-[7.5rem] max-w-[45%] shrink-0 rounded bg-soft px-1.5 py-1 text-xs font-bold text-ink outline-none"
+                    value={leftCurrency}
+                    onChange={(event) => setLeftCurrency(event.target.value)}
+                    aria-label="选择左侧货币"
+                  >
+                    {currencyChoices.map((code) => (
+                      <option key={code} value={code}>
+                        {code} · {currencyName(code)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
               <div className="flex flex-col items-center justify-center gap-1">
                 <span className="text-xs font-bold text-muted">
-                  {calcDirection === "purchase" ? "购汇" : "结汇"}
+                  {directionLabel}
                 </span>
                 <button
                   type="button"
                   className="grid size-10 place-items-center rounded-full border border-line bg-surface text-muted transition hover:border-accent/60 hover:text-accent-ink"
                   onClick={() =>
                     setCalcDirection((direction) =>
-                      direction === "purchase" ? "settle" : "purchase",
+                      direction === "ltr" ? "rtl" : "ltr",
                     )
                   }
-                  aria-label="切换购汇/结汇方向"
-                  title="切换购汇/结汇方向"
+                  aria-label="切换兑换方向"
+                  title="切换兑换方向"
                 >
                   <ArrowRight
                     size={16}
-                    className={calcDirection === "purchase" ? "" : "hidden"}
+                    className={calcDirection === "ltr" ? "" : "hidden"}
                   />
                   <ArrowLeft
                     size={16}
-                    className={calcDirection === "settle" ? "" : "hidden"}
+                    className={calcDirection === "rtl" ? "" : "hidden"}
                   />
                 </button>
               </div>
@@ -913,16 +1027,18 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                     onChange={(event) =>
                       updateRightAmount(event.target.value)
                     }
-                    disabled={!promoRate}
+                    disabled={calcFactor === null}
                     aria-label={`金额（${calcRightCurrency}）`}
                   />
                   <select
                     className="w-[7.5rem] max-w-[42%] shrink-0 rounded bg-surface px-1.5 py-1 text-xs font-bold text-ink outline-none"
-                    value={selected}
-                    onChange={(event) => selectCurrency(event.target.value)}
-                    aria-label="选择货币"
+                    value={rightCurrency}
+                    onChange={(event) =>
+                      selectRightCurrency(event.target.value)
+                    }
+                    aria-label="选择右侧货币"
                   >
-                    {options.map((code) => (
+                    {currencyChoices.map((code) => (
                       <option key={code} value={code}>
                         {code} · {currencyName(code)}
                       </option>
@@ -933,26 +1049,23 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             </div>
 
             <p className="mt-3 text-xs text-muted">
-              购汇：人民币换外币（CNY → {selectedCode}）；结汇：外币换人民币（{selectedCode} → CNY）。
-              箭头切换方向，购汇按最低卖出价、结汇按最高买入价估算。
+              左侧货币兑换右侧货币；箭头切换方向，按各银行当前方向最优价估算。
             </p>
             {calcQuote && (
               <p className="mt-2 text-xs text-muted">
                 当前使用：
                 <span className="font-semibold text-ink">{calcQuote.bank}</span>
                 {" "}
-                {calcDirection === "purchase"
-                  ? "银行卖出(购汇)"
-                  : "银行买入(结汇)"}
+                {calcQuote.label}
                 {" "}
                 <span className="font-mono font-bold text-ink">
-                  {formatRate(calcQuote.rate)}
+                  {formatRate(calcQuote.rateText)}
                 </span>
               </p>
             )}
-            {calcRate === null && (
+            {calcFactor === null && (
               <p className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                当前货币暂无可用牌价。
+                当前货币对暂无可用牌价。
               </p>
             )}
           </section>

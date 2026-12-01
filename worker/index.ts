@@ -723,7 +723,8 @@ type BankKey =
   | "shanghai"
   | "nanjing"
   | "guangzhou"
-  | "hsbc";
+  | "hsbc"
+  | "hangseng";
 
 type ForexPayload = {
   fetchedAt: string;
