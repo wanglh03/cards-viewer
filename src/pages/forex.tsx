@@ -19,14 +19,11 @@ type ForexBank = {
   rates: ForexRate[];
 };
 
-type BankKey = "cib" | "boc";
+type BankKey = "cib" | "boc" | "abc" | "icbc" | "ccb" | "bocom" | "psbc";
 
 type ForexPayload = {
   fetchedAt: string;
-  banks: {
-    cib: ForexBank | null;
-    boc: ForexBank | null;
-  };
+  banks: Record<BankKey, ForexBank | null>;
   errors: string[];
 };
 
@@ -42,6 +39,36 @@ const BANKS: { key: BankKey; label: string; short: string; url: string }[] = [
     label: "中国银行",
     short: "中行",
     url: "https://www.boc.cn/sourcedb/whpj/",
+  },
+  {
+    key: "abc",
+    label: "农业银行",
+    short: "农行",
+    url: "https://ewealth.abchina.com/ForeignExchange/ListPrice/",
+  },
+  {
+    key: "icbc",
+    label: "工商银行",
+    short: "工行",
+    url: "https://www.icbc.com.cn/ICBC/%E9%87%91%E8%9E%8D%E4%BF%A1%E6%81%AF/%E8%A1%8C%E6%83%85%E6%95%B0%E6%8D%AE/%E4%BA%BA%E6%B0%91%E5%B8%81%E5%8D%B3%E6%9C%9F%E5%A4%96%E6%B1%87%E7%89%8C%E4%BB%B7/",
+  },
+  {
+    key: "ccb",
+    label: "建设银行",
+    short: "建行",
+    url: "https://wealth.ccb.com/chn/forex/exchange-quotations.shtml",
+  },
+  {
+    key: "bocom",
+    label: "交通银行",
+    short: "交行",
+    url: "https://www.bankcomm.com/BankCommSite/shtml/jyjr/cn/7158/7161/8091/list.shtml",
+  },
+  {
+    key: "psbc",
+    label: "邮储银行",
+    short: "邮储",
+    url: "https://www.psbc.com/cn/common/bjfw/whpjcx/",
   },
 ];
 
@@ -212,7 +239,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     <Shell title={selected ? `${selected} ${selectedName} 外汇牌价` : "外汇牌价"}>
       <PageHeading
         title="外汇牌价对比"
-        description="选择货币，对比兴业银行与中国银行人民币对外币牌价。"
+        description="选择货币，对比多家银行人民币对外币牌价。"
         action={
           <button
             type="button"

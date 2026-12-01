@@ -491,6 +491,16 @@ const CIB_FOREX_PAGE =
 const CIB_FOREX_LIST =
   "https://personalbank.cib.com.cn/pers/main/pubinfo/ifxQuotationQuery/list";
 const BOC_FOREX_PAGE = "https://www.boc.cn/sourcedb/whpj/";
+const ABC_FOREX_API =
+  "https://ewealth-abchina-com.translate.goog/app/data/api/DataService/ExchangeRateV2?_x_tr_sl=auto&_x_tr_tl=zh-CN&_x_tr_hl=zh-CN";
+const ABC_FOREX_DIRECT =
+  "https://ewealth.abchina.com/app/data/api/DataService/ExchangeRateV2";
+const ICBC_FOREX_API = "https://papi.icbc.com.cn/exchanges/ns/getLatest";
+const CCB_FOREX_XML = "https://wealth.ccb.com/cn/home/news/jshckpj_new2.xml";
+const BOCOM_FOREX_API =
+  "https://www.bankcomm.com/SITE/queryExchangeResult.do";
+const PSBC_FOREX_API =
+  "https://s.psbc.com/portal/PsbcService/foreignexchange/curr?callback=cb";
 const FOREX_CACHE_URL = "https://cards-viewer.internal/api/forex";
 const FOREX_CACHE_SECONDS = 55;
 const BROWSER_USER_AGENT =
@@ -536,6 +546,81 @@ const BOC_CURRENCY_CODES: Record<string, string> = {
   巴林第纳尔: "BHD",
 };
 
+const CURRENCY_NAMES: Record<string, string> = {
+  USD: "美元",
+  HKD: "港币",
+  EUR: "欧元",
+  JPY: "日元",
+  GBP: "英镑",
+  AUD: "澳大利亚元",
+  CAD: "加拿大元",
+  SGD: "新加坡元",
+  CHF: "瑞士法郎",
+  NZD: "新西兰元",
+  THB: "泰国铢",
+  KRW: "韩元",
+  MOP: "澳门元",
+  TWD: "新台币",
+  AED: "阿联酋迪拉姆",
+  MXN: "墨西哥比索",
+  SEK: "瑞典克朗",
+  NOK: "挪威克朗",
+  DKK: "丹麦克朗",
+  PHP: "菲律宾比索",
+  RUB: "卢布",
+  INR: "印度卢比",
+  IDR: "印尼卢比",
+  MYR: "林吉特",
+  VND: "越南盾",
+  ZAR: "南非兰特",
+  BRL: "巴西雷亚尔",
+  TRY: "土耳其里拉",
+  SAR: "沙特里亚尔",
+  PLN: "波兰兹罗提",
+  CZK: "捷克克朗",
+  HUF: "匈牙利福林",
+  ILS: "以色列谢克尔",
+  KWD: "科威特第纳尔",
+  QAR: "卡塔尔里亚尔",
+  MNT: "蒙古图格里克",
+  KZT: "哈萨克斯坦坚戈",
+  PKR: "巴基斯坦卢比",
+};
+
+const CCB_CURRENCY_CODES: Record<string, string> = {
+  "840": "USD",
+  "978": "EUR",
+  "826": "GBP",
+  "392": "JPY",
+  "344": "HKD",
+  "036": "AUD",
+  "124": "CAD",
+  "756": "CHF",
+  "702": "SGD",
+  "208": "DKK",
+  "578": "NOK",
+  "752": "SEK",
+  "410": "KRW",
+  "554": "NZD",
+  "446": "MOP",
+  "710": "ZAR",
+  "764": "THB",
+  "458": "MYR",
+  "643": "RUB",
+  "398": "KZT",
+  "784": "AED",
+  "682": "SAR",
+  "348": "HUF",
+  "484": "MXN",
+  "985": "PLN",
+  "949": "TRY",
+  "203": "CZK",
+  "376": "ILS",
+  "496": "MNT",
+  "586": "PKR",
+  "360": "IDR",
+};
+
 type ForexRate = {
   name: string;
   code: string;
@@ -552,12 +637,11 @@ type ForexBank = {
   rates: ForexRate[];
 };
 
+type BankKey = "cib" | "boc" | "abc" | "icbc" | "ccb" | "bocom" | "psbc";
+
 type ForexPayload = {
   fetchedAt: string;
-  banks: {
-    cib: ForexBank | null;
-    boc: ForexBank | null;
-  };
+  banks: Record<BankKey, ForexBank | null>;
   errors: string[];
 };
 
@@ -627,11 +711,11 @@ async function fetchCibForex(): Promise<ForexBank> {
     .map((cell) => ({
       name: String(cell[0] ?? ""),
       code: String(cell[1] ?? ""),
-      unit: String(cell[2] ?? ""),
-      spotBuy: String(cell[3] ?? ""),
-      spotSell: String(cell[4] ?? ""),
-      cashBuy: String(cell[5] ?? ""),
-      cashSell: String(cell[6] ?? ""),
+      unit: "100.00",
+      spotBuy: normalizeRate(cell[3], cell[2]),
+      spotSell: normalizeRate(cell[4], cell[2]),
+      cashBuy: normalizeRate(cell[5], cell[2]),
+      cashSell: normalizeRate(cell[6], cell[2]),
     }));
 
   if (!rates.length) {
@@ -656,6 +740,18 @@ function htmlText(value: string) {
     .replace(/&amp;/gi, "&")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function normalizeRate(value: unknown, unit: unknown = 100) {
+  const text = String(value ?? "").trim();
+  if (!text || text === "-" || text === "--") return "";
+  const numeric = Number.parseFloat(text.replace(/,/g, ""));
+  const unitValue = Number.parseFloat(String(unit ?? 100));
+  if (!Number.isFinite(numeric) || !Number.isFinite(unitValue) || unitValue <= 0)
+    return "";
+  return (numeric * 100 / unitValue)
+    .toFixed(4)
+    .replace(/\.?0+$/, "");
 }
 
 async function fetchBocForex(): Promise<ForexBank> {
@@ -696,10 +792,10 @@ async function fetchBocForex(): Promise<ForexBank> {
       name,
       code,
       unit: "100.00",
-      spotBuy: cells[1],
-      spotSell: cells[3],
-      cashBuy: cells[2],
-      cashSell: cells[4],
+      spotBuy: normalizeRate(cells[1]),
+      spotSell: normalizeRate(cells[3]),
+      cashBuy: normalizeRate(cells[2]),
+      cashSell: normalizeRate(cells[4]),
     });
   }
 
@@ -712,6 +808,252 @@ async function fetchBocForex(): Promise<ForexBank> {
     updatedAt,
     rates,
   };
+}
+
+async function fetchAbcForex(): Promise<ForexBank> {
+  let lastError: unknown;
+  for (const endpoint of [ABC_FOREX_API, ABC_FOREX_DIRECT]) {
+    try {
+      return await fetchAbcForexFrom(endpoint);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw new Error(
+    lastError instanceof Error
+      ? `农业银行牌价接口暂不可用：${lastError.message}`
+      : "农业银行牌价接口暂不可用",
+  );
+}
+
+async function fetchAbcForexFrom(endpoint: string): Promise<ForexBank> {
+  const response = await fetch(endpoint, {
+    headers: {
+      accept: "application/json",
+      referer: "https://ewealth.abchina.com/ForeignExchange/ListPrice/",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok) throw new Error(`农业银行牌价请求失败（${response.status}）`);
+  const payload = (await response.json()) as {
+    Data?: {
+      Table?: {
+        CurrName?: string;
+        BuyingPrice?: string;
+        SellPrice?: string;
+        CashBuyingPrice?: string;
+        PublishTime?: string;
+      }[];
+    };
+  };
+  const table = Array.isArray(payload.Data?.Table) ? payload.Data.Table : [];
+  const rates: ForexRate[] = [];
+  let updatedAt = "";
+  for (const row of table) {
+    const rawName = String(row.CurrName || "");
+    const code = rawName.match(/\(([A-Z]{3})\)/)?.[1] || "";
+    if (!code) continue;
+    if (!updatedAt) updatedAt = String(row.PublishTime || "");
+    rates.push({
+      name: rawName.replace(/\(.*\)/, "").trim() || CURRENCY_NAMES[code] || code,
+      code,
+      unit: "100.00",
+      spotBuy: normalizeRate(row.BuyingPrice),
+      spotSell: normalizeRate(row.SellPrice),
+      cashBuy: normalizeRate(row.CashBuyingPrice),
+      cashSell: "",
+    });
+  }
+  if (!rates.length) throw new Error("农业银行暂未返回牌价数据");
+  return { source: "中国农业银行结售汇牌价", updatedAt, rates };
+}
+
+async function fetchIcbcForex(): Promise<ForexBank> {
+  const response = await fetch(ICBC_FOREX_API, {
+    method: "POST",
+    headers: {
+      accept: "application/json",
+      "content-type": "application/json",
+      origin: "https://www.icbc.com.cn",
+      referer: "https://www.icbc.com.cn/",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+    body: "{}",
+  });
+  if (!response.ok) throw new Error(`工商银行牌价请求失败（${response.status}）`);
+  const payload = (await response.json()) as {
+    data?: {
+      currencyCHName?: string;
+      currencyENName?: string;
+      foreignBuy?: string;
+      foreignSell?: string;
+      cashBuy?: string;
+      cashSell?: string;
+      publishDate?: string;
+      publishTime?: string;
+    }[];
+  };
+  const rows = Array.isArray(payload.data) ? payload.data : [];
+  let updatedAt = "";
+  const rates: ForexRate[] = [];
+  for (const row of rows) {
+    const code = String(row.currencyENName || "");
+    if (!code) continue;
+    if (!updatedAt) {
+      updatedAt = `${row.publishDate || ""} ${row.publishTime || ""}`.trim();
+    }
+    rates.push({
+      name: String(row.currencyCHName || CURRENCY_NAMES[code] || code),
+      code,
+      unit: "100.00",
+      spotBuy: normalizeRate(row.foreignBuy),
+      spotSell: normalizeRate(row.foreignSell),
+      cashBuy: normalizeRate(row.cashBuy),
+      cashSell: normalizeRate(row.cashSell),
+    });
+  }
+  if (!rates.length) throw new Error("工商银行暂未返回牌价数据");
+  return { source: "中国工商银行人民币即期外汇牌价", updatedAt, rates };
+}
+
+function xmlField(block: string, tag: string) {
+  return block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`))?.[1]?.trim() || "";
+}
+
+async function fetchCcbForex(): Promise<ForexBank> {
+  const response = await fetch(CCB_FOREX_XML, {
+    headers: {
+      accept: "application/xml,text/xml",
+      referer: "https://wealth.ccb.com/chn/forex/exchange-quotations.shtml",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok) throw new Error(`建设银行牌价请求失败（${response.status}）`);
+  const xml = await response.text();
+  const blocks = [
+    ...xml.matchAll(
+      /<ReferencePriceSettlement[^>]*>([\s\S]*?)<\/ReferencePriceSettlement>/g,
+    ),
+  ];
+  const rates: ForexRate[] = [];
+  let updatedAt = "";
+  for (const block of blocks) {
+    const body = block[1];
+    const ofrd = xmlField(body, "Ofrd_Ccy_CcyCd");
+    const ofr = xmlField(body, "Ofr_Ccy_CcyCd");
+    if (ofr !== "156" || ofrd === "156") continue;
+    const code = CCB_CURRENCY_CODES[ofrd];
+    if (!code) continue;
+    if (!updatedAt) {
+      const date = xmlField(body, "LstPr_Dt");
+      const time = xmlField(body, "LstPr_Tm");
+      updatedAt = `${date} ${time}`.trim();
+    }
+    rates.push({
+      name: CURRENCY_NAMES[code] || code,
+      code,
+      unit: "100.00",
+      spotBuy: normalizeRate(xmlField(body, "BidRateOfCcy"), 1),
+      spotSell: normalizeRate(xmlField(body, "OfrRateOfCcy"), 1),
+      cashBuy: normalizeRate(xmlField(body, "BidRateOfCash"), 1),
+      cashSell: normalizeRate(xmlField(body, "OfrRateOfCash"), 1),
+    });
+  }
+  if (!rates.length) throw new Error("建设银行暂未返回牌价数据");
+  return { source: "中国建设银行外汇牌价", updatedAt, rates };
+}
+
+async function fetchBocomForex(): Promise<ForexBank> {
+  const response = await fetch(BOCOM_FOREX_API, {
+    headers: {
+      accept: "application/json,text/plain,*/*",
+      referer:
+        "https://www.bankcomm.com/BankCommSite/zonghang/cn/newWhpj/foreignExchangeSearch_Cn.html",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok) throw new Error(`交通银行牌价请求失败（${response.status}）`);
+  const payload = (await response.json()) as {
+    RSP_BODY?: { fileContent?: string };
+  };
+  const html = String(payload.RSP_BODY?.fileContent || "");
+  const updatedAt =
+    html.match(/更新时间：\s*([^<]+)/)?.[1]?.trim() || "";
+  const rows = [
+    ...html.matchAll(/<tr[^>]*class=["']data["'][^>]*>([\s\S]*?)<\/tr>/gi),
+  ];
+  const rates: ForexRate[] = [];
+  for (const row of rows) {
+    const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(
+      (cell) => htmlText(cell[1]),
+    );
+    if (cells.length < 6) continue;
+    const code = cells[0].match(/\(([A-Z]{3})\/CNY\)/)?.[1] || "";
+    if (!code) continue;
+    const unit = cells[1];
+    rates.push({
+      name: cells[0].replace(/\(.*\)/, "").trim() || CURRENCY_NAMES[code] || code,
+      code,
+      unit: "100.00",
+      spotBuy: normalizeRate(cells[2], unit),
+      spotSell: normalizeRate(cells[3], unit),
+      cashBuy: normalizeRate(cells[4], unit),
+      cashSell: normalizeRate(cells[5], unit),
+    });
+  }
+  if (!rates.length) throw new Error("交通银行暂未返回牌价数据");
+  return { source: "交通银行外汇牌价", updatedAt, rates };
+}
+
+async function fetchPsbcForex(): Promise<ForexBank> {
+  const response = await fetch(PSBC_FOREX_API, {
+    headers: {
+      accept: "application/javascript,text/plain,*/*",
+      referer: "https://www.psbc.com/cn/common/bjfw/whpjcx/",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok) throw new Error(`邮储银行牌价请求失败（${response.status}）`);
+  const text = await response.text();
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("邮储银行返回格式异常");
+  const payload = JSON.parse(text.slice(start, end + 1)) as {
+    retCode?: string;
+    resultList?: {
+      cur?: string;
+      fe_buy_prc?: string;
+      fe_sell_prc?: string;
+      fc_buy_prc?: string;
+      fc_sell_prc?: string;
+      effect_date?: string;
+      effect_time?: string;
+    }[];
+  };
+  if (payload.retCode && payload.retCode !== "000") {
+    throw new Error("邮储银行暂未返回牌价数据");
+  }
+  const rows = Array.isArray(payload.resultList) ? payload.resultList : [];
+  const rates: ForexRate[] = [];
+  let updatedAt = "";
+  for (const row of rows) {
+    const code = String(row.cur || "");
+    if (!/^[A-Z]{3}$/.test(code)) continue;
+    if (!updatedAt) {
+      updatedAt = `${row.effect_date || ""} ${row.effect_time || ""}`.trim();
+    }
+    rates.push({
+      name: CURRENCY_NAMES[code] || code,
+      code,
+      unit: "100.00",
+      spotBuy: normalizeRate(row.fe_buy_prc),
+      spotSell: normalizeRate(row.fe_sell_prc),
+      cashBuy: normalizeRate(row.fc_buy_prc),
+      cashSell: normalizeRate(row.fc_sell_prc),
+    });
+  }
+  if (!rates.length) throw new Error("邮储银行暂未返回牌价数据");
+  return { source: "中国邮政储蓄银行外汇牌价", updatedAt, rates };
 }
 
 async function handleForexApi(
@@ -737,35 +1079,39 @@ async function handleForexApi(
   }
 
   try {
-    const [cibResult, bocResult] = await Promise.allSettled([
-      fetchCibForex(),
-      fetchBocForex(),
-    ]);
+    const fetchers: [BankKey, string, () => Promise<ForexBank>][] = [
+      ["cib", "兴业银行", fetchCibForex],
+      ["boc", "中国银行", fetchBocForex],
+      ["abc", "农业银行", fetchAbcForex],
+      ["icbc", "工商银行", fetchIcbcForex],
+      ["ccb", "建设银行", fetchCcbForex],
+      ["bocom", "交通银行", fetchBocomForex],
+      ["psbc", "邮储银行", fetchPsbcForex],
+    ];
+    const results = await Promise.allSettled(
+      fetchers.map(([, , fetcher]) => fetcher()),
+    );
     const errors: string[] = [];
-    const cib =
-      cibResult.status === "fulfilled" ? cibResult.value : null;
-    const boc =
-      bocResult.status === "fulfilled" ? bocResult.value : null;
-    if (cibResult.status === "rejected") {
+    const banks = {} as Record<BankKey, ForexBank | null>;
+    fetchers.forEach(([key, label], index) => {
+      const result = results[index];
+      if (result.status === "fulfilled") {
+        banks[key] = result.value;
+        return;
+      }
+      banks[key] = null;
       errors.push(
-        cibResult.reason instanceof Error
-          ? cibResult.reason.message
-          : "兴业银行牌价获取失败",
+        result.reason instanceof Error
+          ? result.reason.message
+          : `${label}牌价获取失败`,
       );
-    }
-    if (bocResult.status === "rejected") {
-      errors.push(
-        bocResult.reason instanceof Error
-          ? bocResult.reason.message
-          : "中国银行牌价获取失败",
-      );
-    }
-    if (!cib && !boc) {
+    });
+    if (Object.values(banks).every((bank) => !bank)) {
       throw new Error(errors.join("；") || "外汇牌价获取失败，请稍后重试。");
     }
     const payload: ForexPayload = {
       fetchedAt: new Date().toISOString(),
-      banks: { cib, boc },
+      banks,
       errors,
     };
     const response = new Response(JSON.stringify(payload), {
