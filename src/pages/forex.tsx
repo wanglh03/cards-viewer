@@ -264,6 +264,15 @@ const RATE_COLUMNS: {
   { key: "cashSell", label: "现钞卖出", higherIsBetter: false },
 ];
 
+const TABLE_COLUMNS: {
+  key: "spotBuy" | "spotSell";
+  label: string;
+  higherIsBetter: boolean;
+}[] = [
+  { key: "spotBuy", label: "银行买入", higherIsBetter: true },
+  { key: "spotSell", label: "银行卖出", higherIsBetter: false },
+];
+
 function codeFromPath(path: string) {
   return path.match(/^\/forex\/([a-z]{3})$/i)?.[1]?.toUpperCase() || "";
 }
@@ -474,15 +483,18 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const cibRate = banks?.cib?.rates.find((rate) => rate.code === selected);
   const promoRate = cibRate ? discountedCibRate(cibRate) : null;
   const displayRates = selectedRates.map((rate, index) =>
-    ORDERED_BANKS[index].key === "cib" && promoRate ? promoRate : rate,
+    ORDERED_BANKS[index].key === "cib" && promoRate
+      ? { ...promoRate, spotSell: promoRate.cashSell }
+      : rate,
   );
   const bankRows = ORDERED_BANKS.map((bank, index) => ({
     bank,
     bankData: banks?.[bank.key],
     rate: displayRates[index],
+    originalRate: selectedRates[index],
     isPromo: bank.key === "cib" && Boolean(promoRate),
   }));
-  const priceColumns = RATE_COLUMNS.map((column) =>
+  const priceColumns = TABLE_COLUMNS.map((column) =>
     bankRows
       .map((row) => ({
         row,
@@ -880,44 +892,25 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           {viewMode === "banks" ? (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] table-fixed border-collapse text-sm sm:min-w-[680px]">
+                <table className="w-full min-w-[420px] table-fixed border-collapse text-sm sm:min-w-[520px]">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
                       <th className="w-[150px] px-4 py-3 text-left font-semibold">
                         银行
                       </th>
-                      {RATE_COLUMNS.map((column) => {
-                        const cash =
-                          column.key === "cashBuy" ||
-                          column.key === "cashSell";
-                        return (
-                          <th
-                            key={column.key}
-                            className={`px-4 py-3 text-right font-semibold ${
-                              cash ? "hidden sm:table-cell" : ""
-                            }`}
-                          >
-                            {column.key === "spotBuy" ? (
-                              <>
-                                <span className="sm:hidden">银行买入</span>
-                                <span className="hidden sm:inline">现汇买入</span>
-                              </>
-                            ) : column.key === "spotSell" ? (
-                              <>
-                                <span className="sm:hidden">银行卖出</span>
-                                <span className="hidden sm:inline">现汇卖出</span>
-                              </>
-                            ) : (
-                              column.label
-                            )}
-                          </th>
-                        );
-                      })}
+                      {TABLE_COLUMNS.map((column) => (
+                        <th
+                          key={column.key}
+                          className="px-4 py-3 text-right font-semibold"
+                        >
+                          {column.label}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
                     {bankRows.map(
-                      ({ bank, bankData, rate, isPromo }) => (
+                      ({ bank, bankData, rate, originalRate, isPromo }) => (
                         <tr
                           key={bank.key}
                           className={`border-b border-line/70 last:border-0 ${
@@ -960,20 +953,8 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                   ? "已更新"
                                   : "暂无数据"}
                             </p>
-                            {isPromo && cibRate && promoRate && (
-                              <p className="mt-1 text-[10px] text-muted">
-                                现钞卖出{" "}
-                                <span className="line-through">
-                                  {formatRate(cibRate.cashSell)}
-                                </span>{" "}
-                                →{" "}
-                                <span className="font-bold text-amber-700 dark:text-amber-300">
-                                  {formatRate(promoRate.cashSell)}
-                                </span>
-                              </p>
-                            )}
                           </td>
-                          {RATE_COLUMNS.map((column) => {
+                          {TABLE_COLUMNS.map((column) => {
                             const best = bestValue(
                               displayRates,
                               column.key,
@@ -985,20 +966,28 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             const isBest = value !== null && best === value;
                             const cellKey = `${bank.key}:${column.key}`;
                             const changed = changedCells.has(cellKey);
+                            const originalValue =
+                              isPromo && originalRate
+                                ? originalRate[
+                                    column.key === "spotSell"
+                                      ? "cashSell"
+                                      : "spotBuy"
+                                  ]
+                                : "";
                             return (
                               <td
                                 key={column.key}
                                 className={`px-4 py-4 text-right font-mono ${
-                                  column.key === "cashBuy" ||
-                                  column.key === "cashSell"
-                                    ? "hidden sm:table-cell"
-                                    : ""
-                                } ${
                                   isBest
                                     ? "bg-emerald-50 font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
                                     : ""
                                 }`}
                               >
+                                {originalValue && (
+                                  <span className="block text-[10px] font-normal text-muted line-through">
+                                    {formatRate(originalValue)}
+                                  </span>
+                                )}
                                 <span
                                   key={changed ? `changed-${pulse}` : "value"}
                                   className={changed ? "rate-changed" : ""}
@@ -1021,7 +1010,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-xs text-muted">
                 <span>
-                  牌价以外币 100 为单位；兴业银行按点差五折价格参与比较。
+                  牌价以外币 100 为单位；仅比较银行买入/卖出，兴业银行买入按现汇买入、卖出按现钞卖出五折价参与比较。
                 </span>
                 <span>实际成交价以各银行网点为准。</span>
               </div>
@@ -1089,13 +1078,13 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           ) : (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] table-fixed border-collapse text-sm">
+                <table className="w-full min-w-[420px] table-fixed border-collapse text-sm sm:min-w-[520px]">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
-                      {RATE_COLUMNS.map((column) => (
+                      {TABLE_COLUMNS.map((column) => (
                         <th
                           key={column.key}
-                          className="w-1/4 px-3 py-3 text-left font-semibold"
+                          className="w-1/2 px-3 py-3 text-left font-semibold"
                         >
                           {column.label}
                         </th>
@@ -1110,7 +1099,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                       >
                         {priceColumns.map((items, columnIndex) => {
                           const item = items[rank];
-                          const column = RATE_COLUMNS[columnIndex];
+                          const column = TABLE_COLUMNS[columnIndex];
                           const changed = item
                             ? changedCells.has(
                                 `${item.row.bank.key}:${column.key}`,
