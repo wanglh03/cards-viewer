@@ -475,9 +475,13 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
         cache: "no-store",
         credentials: "same-origin",
       });
-      const payload = (await response.json()) as
-        | ForexPayload
-        | { error?: string };
+      const text = await response.text();
+      let payload: ForexPayload | { error?: string };
+      try {
+        payload = JSON.parse(text) as ForexPayload | { error?: string };
+      } catch {
+        throw new Error("牌价接口暂时不可用，请稍后重试。");
+      }
       if (!response.ok || !("banks" in payload)) {
         throw new Error(
           "error" in payload && payload.error
@@ -1212,7 +1216,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           {viewMode === "banks" ? (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[460px] table-fixed border-collapse text-sm sm:min-w-[760px]">
+                <table className="w-full min-w-[260px] table-fixed border-collapse text-sm sm:min-w-[760px]">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
                       <th className="w-[180px] px-3 py-3 text-left font-semibold sm:w-[300px] sm:px-4">
