@@ -309,8 +309,8 @@ const TABLE_COLUMNS: {
   label: string;
   higherIsBetter: boolean;
 }[] = [
-  { key: "spotBuy", label: "银行买入", higherIsBetter: true },
-  { key: "spotSell", label: "银行卖出", higherIsBetter: false },
+  { key: "spotBuy", label: "银行买入(结汇)", higherIsBetter: true },
+  { key: "spotSell", label: "银行卖出(购汇)", higherIsBetter: false },
 ];
 
 function codeFromPath(path: string) {
@@ -574,10 +574,41 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       spread: number;
       ratio: number;
     }[] = [];
+    const seen = new Set<string>();
+    const addAlert = (
+      code: string,
+      name: string,
+      buyBank: string,
+      buyPrice: number,
+      sellBank: string,
+      sellPrice: number,
+    ) => {
+      const spread = buyPrice - sellPrice;
+      const ratio = spread / sellPrice;
+      if (spread <= 0 || ratio < 0.01) return;
+      const key = `${code}:${buyBank}:${buyPrice}:${sellBank}:${sellPrice}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      alerts.push({
+        code,
+        name,
+        buyBank,
+        buyPrice,
+        sellBank,
+        sellPrice,
+        spread,
+        ratio,
+      });
+    };
     codes.forEach((code) => {
       let bestBuy: { bank: string; value: number } | null = null;
       let bestSell: { bank: string; value: number } | null = null;
       let name = code;
+      const quotes: {
+        bank: string;
+        buy: number;
+        sell: number;
+      }[] = [];
       for (const bank of ORDERED_BANKS) {
         const rawRate = banks?.[bank.key]?.rates.find(
           (item) => item.code === code,
@@ -591,6 +622,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
         const sell = rateNumber(
           bank.key === "cib" ? rate.cashSell : rate.spotSell,
         );
+        if (buy !== null && sell !== null) {
+          quotes.push({ bank: bank.label, buy, sell });
+        }
         if (buy !== null && (!bestBuy || buy > bestBuy.value)) {
           bestBuy = { bank: bank.label, value: buy };
         }
@@ -598,20 +632,26 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           bestSell = { bank: bank.label, value: sell };
         }
       }
-      if (bestBuy && bestSell && bestSell.value < bestBuy.value) {
-        const spread = bestBuy.value - bestSell.value;
-        const ratio = spread / bestSell.value;
-        if (ratio < 0.01) return;
-        alerts.push({
+      if (bestBuy && bestSell) {
+        addAlert(
           code,
           name,
-          buyBank: bestBuy.bank,
-          buyPrice: bestBuy.value,
-          sellBank: bestSell.bank,
-          sellPrice: bestSell.value,
-          spread,
-          ratio,
-        });
+          bestBuy.bank,
+          bestBuy.value,
+          bestSell.bank,
+          bestSell.value,
+        );
+      }
+      // Also surface an internal inconsistency inside one bank.
+      for (const quote of quotes) {
+        addAlert(
+          code,
+          name,
+          quote.bank,
+          quote.buy,
+          quote.bank,
+          quote.sell,
+        );
       }
     });
     return alerts.sort((a, b) => b.spread - a.spread);
