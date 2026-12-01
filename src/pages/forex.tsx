@@ -647,15 +647,51 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   );
 
   const bugAlerts = useMemo(() => {
-    const codes = new Set<string>();
+    const quotesByPair = new Map<
+      string,
+      { bank: string; buy: number; sell: number }[]
+    >();
+    const addQuote = (
+      base: string,
+      quote: string,
+      bank: string,
+      buy: number | null,
+      sell: number | null,
+    ) => {
+      if (buy === null || sell === null) return;
+      const key = `${base}/${quote}`;
+      const quotes = quotesByPair.get(key) || [];
+      quotes.push({ bank, buy, sell });
+      quotesByPair.set(key, quotes);
+    };
     for (const bank of ORDERED_BANKS) {
-      for (const rate of banks?.[bank.key]?.rates || []) {
-        codes.add(rate.code);
+      const bankData = banks?.[bank.key];
+      if (!bankData) continue;
+      for (const rawRate of bankData.rates) {
+        const rate =
+          bank.key === "cib" ? discountedCibRate(rawRate) : rawRate;
+        if (!rate) continue;
+        addQuote(
+          rate.code,
+          "CNY",
+          bank.label,
+          rateNumber(rate.spotBuy),
+          rateNumber(bank.key === "cib" ? rate.cashSell : rate.spotSell),
+        );
+      }
+      for (const pair of bankData.pairs || []) {
+        addQuote(
+          pair.base,
+          pair.quote,
+          bank.label,
+          rateNumber(pair.buy),
+          rateNumber(pair.sell),
+        );
       }
     }
     const alerts: {
-      code: string;
-      name: string;
+      pair: string;
+      middle: string;
       buyBank: string;
       buyPrice: number;
       sellBank: string;
@@ -665,8 +701,8 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     }[] = [];
     const seen = new Set<string>();
     const addAlert = (
-      code: string,
-      name: string,
+      pair: string,
+      middle: string,
       buyBank: string,
       buyPrice: number,
       sellBank: string,
@@ -675,12 +711,12 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       const spread = buyPrice - sellPrice;
       const ratio = spread / sellPrice;
       if (spread <= 0 || ratio < 0.01) return;
-      const key = `${code}:${buyBank}:${buyPrice}:${sellBank}:${sellPrice}`;
+      const key = `${pair}:${buyBank}:${buyPrice}:${sellBank}:${sellPrice}`;
       if (seen.has(key)) return;
       seen.add(key);
       alerts.push({
-        code,
-        name,
+        pair,
+        middle,
         buyBank,
         buyPrice,
         sellBank,
@@ -689,50 +725,38 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
         ratio,
       });
     };
-    codes.forEach((code) => {
+    quotesByPair.forEach((quotes, pair) => {
+      const [base, middle] = pair.split("/");
       let bestBuy: { bank: string; value: number } | null = null;
       let bestSell: { bank: string; value: number } | null = null;
-      let name = code;
-      const quotes: {
-        bank: string;
-        buy: number;
-        sell: number;
-      }[] = [];
-      for (const bank of ORDERED_BANKS) {
-        const rawRate = banks?.[bank.key]?.rates.find(
-          (item) => item.code === code,
-        );
-        if (!rawRate) continue;
-        const rate = bank.key === "cib" ? discountedCibRate(rawRate) : rawRate;
-        if (!rate) continue;
-        name = rate.name || name;
-        const buy = rateNumber(rate.spotBuy);
-        const sell = rateNumber(
-          bank.key === "cib" ? rate.cashSell : rate.spotSell,
-        );
-        if (buy !== null && sell !== null) {
-          quotes.push({ bank: bank.label, buy, sell });
+      for (const quote of quotes) {
+        if (!bestBuy || quote.buy > bestBuy.value) {
+          bestBuy = { bank: quote.bank, value: quote.buy };
         }
-        if (buy !== null && (!bestBuy || buy > bestBuy.value)) {
-          bestBuy = { bank: bank.label, value: buy };
-        }
-        if (sell !== null && (!bestSell || sell < bestSell.value)) {
-          bestSell = { bank: bank.label, value: sell };
+        if (!bestSell || quote.sell < bestSell.value) {
+          bestSell = { bank: quote.bank, value: quote.sell };
         }
       }
       if (bestBuy && bestSell) {
         addAlert(
-          code,
-          name,
+          pair,
+          middle,
           bestBuy.bank,
           bestBuy.value,
           bestSell.bank,
           bestSell.value,
         );
       }
-      // Also surface an internal inconsistency inside one bank.
+      // Same-bank internal mispricing is allowed too.
       for (const quote of quotes) {
-        addAlert(code, name, quote.bank, quote.buy, quote.bank, quote.sell);
+        addAlert(
+          pair,
+          middle,
+          quote.bank,
+          quote.buy,
+          quote.bank,
+          quote.sell,
+        );
       }
     });
     return alerts.sort((a, b) => b.spread - a.spread);
@@ -1208,7 +1232,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               {viewMode === "price"
                 ? "每列按价格排序，同价时间较新在前"
                 : viewMode === "bugs"
-                  ? "仅展示卖出价低于买入价且利润 ≥1% 的组合"
+                  ? "仅展示卖出价低于买入价且比例 ≥1% 的组合"
                   : "同一货币下对比各银行"}
             </span>
           </div>
@@ -1216,10 +1240,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           {viewMode === "banks" ? (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[260px] table-fixed border-collapse text-sm sm:min-w-[760px]">
+                <table className="w-full min-w-[200px] table-fixed border-collapse text-sm sm:min-w-[760px]">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
-                      <th className="w-[180px] px-3 py-3 text-left font-semibold sm:w-[300px] sm:px-4">
+                      <th className="w-[210px] px-3 py-3 text-left font-semibold sm:w-[300px] sm:px-4">
                         银行
                       </th>
                       {TABLE_COLUMNS.map((column) => (
@@ -1336,7 +1360,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 <div>
                   <h3 className="text-sm font-bold text-ink">投机倒把</h3>
                   <p className="mt-0.5 text-xs text-muted">
-                    跨银行同币种现汇：卖出价低于买入价且利润 ≥1%
+                    跨银行及同银行内部：各货币对卖出价低于买入价且比例 ≥1%
                   </p>
                 </div>
                 <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
@@ -1349,7 +1373,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                     <thead>
                       <tr className="border-b border-line bg-soft/60 text-xs text-muted">
                         <th className="px-4 py-3 text-left font-semibold">
-                          货币
+                          货币对
+                        </th>
+                        <th className="px-4 py-3 text-left font-semibold">
+                          中间货币
                         </th>
                         <th className="px-4 py-3 text-left font-semibold">
                           买入银行
@@ -1367,21 +1394,21 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                           价差
                         </th>
                         <th className="px-4 py-3 text-right font-semibold">
-                          利润
+                          比例
                         </th>
                       </tr>
                     </thead>
                     <tbody>
                       {bugAlerts.map((alert) => (
                         <tr
-                          key={`${alert.code}-${alert.buyBank}-${alert.sellBank}`}
+                          key={`${alert.pair}-${alert.buyBank}-${alert.sellBank}`}
                           className="border-b border-line/70 last:border-0"
                         >
-                          <td className="px-4 py-3 font-semibold text-ink">
-                            {alert.name}
-                            <span className="ml-1 font-mono text-xs text-muted">
-                              {alert.code}
-                            </span>
+                          <td className="px-4 py-3 font-mono font-semibold text-ink">
+                            {alert.pair}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-muted">
+                            {alert.middle}
                           </td>
                           <td className="px-4 py-3 text-muted">
                             {alert.buyBank}
@@ -1408,7 +1435,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 </div>
               ) : (
                 <div className="px-4 py-10 text-center text-sm text-muted">
-                  当前没有卖出价低于买入价且利润 ≥1% 的组合。
+                  当前没有卖出价低于买入价且比例 ≥1% 的组合。
                 </div>
               )}
             </section>

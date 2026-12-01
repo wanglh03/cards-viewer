@@ -495,8 +495,13 @@ const ABC_FOREX_API =
   "https://ewealth-abchina-com.translate.goog/app/data/api/DataService/ExchangeRateV2?_x_tr_sl=auto&_x_tr_tl=zh-CN&_x_tr_hl=zh-CN";
 const ABC_FOREX_DIRECT =
   "https://ewealth.abchina.com/app/data/api/DataService/ExchangeRateV2";
+const ABC_CROSS_API =
+  "https://ewealth-abchina-com.translate.goog/app/data/api/DataService/RealTimeExchangeRateV2?_x_tr_sl=auto&_x_tr_tl=zh-CN&_x_tr_hl=zh-CN";
+const ABC_CROSS_DIRECT =
+  "https://ewealth.abchina.com/app/data/api/DataService/RealTimeExchangeRateV2";
 const ICBC_FOREX_API = "https://papi.icbc.com.cn/exchanges/ns/getLatest";
 const CCB_FOREX_XML = "https://wealth.ccb.com/cn/home/news/jshckpj_new2.xml";
+const CCB_CROSS_XML = "https://wealth.ccb.com/cn/home/news/whckpj_new2.xml";
 const BOCOM_FOREX_API =
   "https://www.bankcomm.com/SITE/queryExchangeResult.do";
 const PSBC_FOREX_API =
@@ -918,7 +923,13 @@ async function fetchAbcForex(): Promise<ForexBank> {
   let lastError: unknown;
   for (const endpoint of [ABC_FOREX_API, ABC_FOREX_DIRECT]) {
     try {
-      return await fetchAbcForexFrom(endpoint);
+      const bank = await fetchAbcForexFrom(endpoint);
+      try {
+        bank.pairs = await fetchAbcCrossPairs();
+      } catch {
+        bank.pairs = [];
+      }
+      return bank;
     } catch (error) {
       lastError = error;
     }
@@ -928,6 +939,51 @@ async function fetchAbcForex(): Promise<ForexBank> {
       ? `农业银行牌价接口暂不可用：${lastError.message}`
       : "农业银行牌价接口暂不可用",
   );
+}
+
+async function fetchAbcCrossPairs(): Promise<ForexPair[]> {
+  let lastError: unknown;
+  for (const endpoint of [ABC_CROSS_API, ABC_CROSS_DIRECT]) {
+    try {
+      const response = await fetchWithTimeout(endpoint, {
+        headers: {
+          accept: "application/json",
+          referer: "https://ewealth.abchina.com/ForeignExchange/CurrencyPairList/",
+          "user-agent": BROWSER_USER_AGENT,
+        },
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      const payload = (await response.json()) as {
+        Data?: {
+          Table?: {
+            CurrencyPair?: string;
+            BuyPrice?: string;
+            SalePrice?: string;
+            Date?: string;
+            Time?: string;
+          }[];
+        };
+      };
+      const pairs: ForexPair[] = [];
+      for (const row of payload.Data?.Table || []) {
+        const match = String(row.CurrencyPair || "").match(
+          /^([A-Z]{3})\/([A-Z]{3})/,
+        );
+        if (!match) continue;
+        pairs.push({
+          base: match[1],
+          quote: match[2],
+          buy: String(row.BuyPrice || ""),
+          sell: String(row.SalePrice || ""),
+          updatedAt: `${row.Date || ""} ${row.Time || ""}`.trim(),
+        });
+      }
+      if (pairs.length) return pairs;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("农业银行外汇买卖牌价不可用");
 }
 
 async function fetchAbcForexFrom(endpoint: string): Promise<ForexBank> {
@@ -1083,7 +1139,40 @@ async function fetchCcbForex(): Promise<ForexBank> {
     });
   }
   if (!rates.length) throw new Error("建设银行暂未返回牌价数据");
-  return { source: "中国建设银行外汇牌价", updatedAt, rates };
+  const pairs: ForexPair[] = [];
+  try {
+    const crossResponse = await fetchWithTimeout(CCB_CROSS_XML, {
+      headers: {
+        accept: "application/xml,text/xml",
+        referer: "https://wealth.ccb.com/chn/forex/exchange-quotations.shtml",
+        "user-agent": BROWSER_USER_AGENT,
+      },
+    });
+    if (crossResponse.ok) {
+      const crossXml = await crossResponse.text();
+      const crossBlocks = [
+        ...crossXml.matchAll(
+          /<ReferencePriceSettlement[^>]*>([\s\S]*?)<\/ReferencePriceSettlement>/g,
+        ),
+      ];
+      for (const block of crossBlocks) {
+        const body = block[1];
+        const base = CCB_CURRENCY_CODES[xmlField(body, "Ofrd_Ccy_CcyCd")];
+        const quote = CCB_CURRENCY_CODES[xmlField(body, "Ofr_Ccy_CcyCd")];
+        if (!base || !quote) continue;
+        pairs.push({
+          base,
+          quote,
+          buy: xmlField(body, "BidRateOfCcy"),
+          sell: xmlField(body, "OfrRateOfCcy"),
+          updatedAt: `${xmlField(body, "LstPr_Dt")} ${xmlField(body, "LstPr_Tm")}`.trim(),
+        });
+      }
+    }
+  } catch {
+    // Keep the CNY table usable if the cross-rate feed is unavailable.
+  }
+  return { source: "中国建设银行外汇牌价", updatedAt, rates, pairs };
 }
 
 async function fetchBocomForex(): Promise<ForexBank> {
