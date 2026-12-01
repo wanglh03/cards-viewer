@@ -50,7 +50,10 @@ type BankKey =
   | "klb"
   | "dongguan"
   | "pab"
-  | "cgb";
+  | "cgb"
+  | "ningbo"
+  | "hangzhou"
+  | "shanghai";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -217,7 +220,28 @@ const BANKS: {
     label: "东莞银行",
     tag: "city",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/东莞银行.svg",
-    url: "https://www.dongguanbank.cn/site/lcgj/hlb/jqhl/index.html",
+    url: "https://www.kylc.com/bank/rmbfx/b-dongguancb.html",
+  },
+  {
+    key: "ningbo",
+    label: "宁波银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/宁波银行.svg",
+    url: "https://cb.nbcb.com.cn/microbase/fxgenerovue/spa/index.html#/entfinbank-fxgenero-vueweb/CurrencyRateQuery",
+  },
+  {
+    key: "hangzhou",
+    label: "杭州银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/杭州银行.svg",
+    url: "https://www.hzbank.com.cn/hzyh/gjyw/bjfw24/whpj/index.html",
+  },
+  {
+    key: "shanghai",
+    label: "上海银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/上海银行.png",
+    url: "https://www.bosc.cn/m/home/lxkx/whpj/index.shtml",
   },
   {
     key: "hsbank",

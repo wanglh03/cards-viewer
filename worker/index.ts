@@ -515,6 +515,10 @@ const KUNLUN_FOREX_PAGE =
   "https://www.klb.cn/kunlbank/490032/index.html";
 const CZCB_FOREX_API =
   "https://www.czcb.com.cn/eportal/ui?moduleId=a01f56dab7da4b97ae2509c155c7e6b4&pageId=851f19b310a145ceaf4f82318aff6eb2&portal.url=/portlet/whpj!queryData.portlet";
+const HANGZHOU_FOREX_PAGE =
+  "https://www.hzbank.com.cn/hzyh/gjyw/bjfw24/whpj/index.html";
+const SHANGHAI_FOREX_API =
+  "https://www.bosc.cn/apiQry/apiQry/qryMcForexch";
 const KYLC_FOREX_BASE = "https://www.kylc.com/bank/rmbfx";
 
 const KYLC_FOREX_BANKS: Record<
@@ -532,6 +536,7 @@ const KYLC_FOREX_BANKS: Record<
   klb: { code: "klb", label: "昆仑银行" },
   pab: { code: "pab", label: "平安银行" },
   cgb: { code: "cgb", label: "广发银行" },
+  dongguancb: { code: "dongguancb", label: "东莞银行" },
 };
 const FOREX_CACHE_URL = "https://cards-viewer.internal/api/forex";
 const FOREX_CACHE_SECONDS = 55;
@@ -709,7 +714,10 @@ type BankKey =
   | "klb"
   | "dongguan"
   | "pab"
-  | "cgb";
+  | "cgb"
+  | "ningbo"
+  | "hangzhou"
+  | "shanghai";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -1418,6 +1426,83 @@ async function fetchShengjingForex(): Promise<ForexBank> {
   return { source: "盛京银行外汇牌价", updatedAt, rates };
 }
 
+async function fetchHangzhouForex(): Promise<ForexBank> {
+  const response = await fetchWithTimeout(HANGZHOU_FOREX_PAGE, {
+    headers: {
+      accept: "text/html,application/xhtml+xml",
+      "accept-language": "zh-CN,zh;q=0.9",
+      referer: "https://www.hzbank.com.cn/",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok)
+    throw new Error(`杭州银行牌价请求失败（${response.status}）`);
+  const html = await response.text();
+  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+  const rates: ForexRate[] = [];
+  let updatedAt = "";
+  for (const row of rows) {
+    const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(
+      (cell) => htmlText(cell[1]),
+    );
+    if (cells.length < 6) continue;
+    const code = cells[0].match(/([A-Z]{3})\s*$/)?.[1] || "";
+    if (!code) continue;
+    const unit = Number.parseFloat(cells[1] || "100");
+    const spotBuy = normalizeRate(cells[3], unit);
+    const spotSell = normalizeRate(cells[4], unit);
+    if (!spotBuy && !spotSell) continue;
+    if (!updatedAt) updatedAt = cells[5];
+    rates.push({
+      name: CURRENCY_NAMES[code] || cells[0],
+      code,
+      unit: "100.00",
+      spotBuy,
+      spotSell,
+      cashBuy: spotBuy,
+      cashSell: spotSell,
+    });
+  }
+  if (!rates.length) throw new Error("杭州银行暂未返回牌价数据");
+  return { source: "杭州银行外汇牌价", updatedAt, rates };
+}
+
+async function fetchShanghaiForex(): Promise<ForexBank> {
+  const response = await fetchWithTimeout(SHANGHAI_FOREX_API, {
+    headers: {
+      accept: "application/json",
+      referer: "https://www.bosc.cn/m/home/lxkx/whpj/index.shtml",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok)
+    throw new Error(`上海银行牌价请求失败（${response.status}）`);
+  const payload = (await response.json()) as {
+    data?: Record<string, unknown>[];
+  };
+  const rows = Array.isArray(payload.data) ? payload.data : [];
+  const rates: ForexRate[] = [];
+  let updatedAt = "";
+  for (const row of rows) {
+    const code = String(row.currency1 || "");
+    if (!/^[A-Z]{3}$/.test(code) || String(row.currency2 || "") !== "CNY")
+      continue;
+    const unit = Number.parseFloat(String(row.unit || 100));
+    if (!updatedAt) updatedAt = String(row.createTime || "");
+    rates.push({
+      name: CURRENCY_NAMES[code] || String(row.currencyName || code),
+      code,
+      unit: "100.00",
+      spotBuy: normalizeRate(row.buyPrice, unit),
+      spotSell: normalizeRate(row.sellPrice, unit),
+      cashBuy: normalizeRate(row.cashBuyPrice, unit),
+      cashSell: normalizeRate(row.sellPrice, unit),
+    });
+  }
+  if (!rates.length) throw new Error("上海银行暂未返回牌价数据");
+  return { source: "上海银行外汇牌价", updatedAt, rates };
+}
+
 async function fetchKylcForex(key: string): Promise<ForexBank> {
   const meta = KYLC_FOREX_BANKS[key];
   if (!meta) throw new Error("未配置该银行牌价源");
@@ -1523,6 +1608,9 @@ async function handleForexApi(
       ["citic", "中信银行", () => fetchKylcForex("citic")],
       ["pab", "平安银行", () => fetchKylcForex("pab")],
       ["cgb", "广发银行", () => fetchKylcForex("cgb")],
+      ["hangzhou", "杭州银行", fetchHangzhouForex],
+      ["shanghai", "上海银行", fetchShanghaiForex],
+      ["dongguan", "东莞银行", () => fetchKylcForex("dongguancb")],
     ];
     const results = await Promise.allSettled(
       fetchers.map(([, , fetcher]) => fetcher()),
