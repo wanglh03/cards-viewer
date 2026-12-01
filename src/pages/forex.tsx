@@ -53,7 +53,10 @@ type BankKey =
   | "cgb"
   | "ningbo"
   | "hangzhou"
-  | "shanghai";
+  | "shanghai"
+  | "nanjing"
+  | "guangzhou"
+  | "hsbc";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -227,7 +230,7 @@ const BANKS: {
     label: "宁波银行",
     tag: "city",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/宁波银行.svg",
-    url: "https://cb.nbcb.com.cn/microbase/fxgenerovue/spa/index.html#/entfinbank-fxgenero-vueweb/CurrencyRateQuery",
+    url: "https://www.kylc.com/bank/rmbfx/b-nbcb.html",
   },
   {
     key: "hangzhou",
@@ -242,6 +245,27 @@ const BANKS: {
     tag: "city",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/上海银行.png",
     url: "https://www.bosc.cn/m/home/lxkx/whpj/index.shtml",
+  },
+  {
+    key: "nanjing",
+    label: "南京银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/南京银行.svg",
+    url: "https://ebank.njcb.com.cn/perbank/PB00000016exchangeRateQry.do",
+  },
+  {
+    key: "guangzhou",
+    label: "广州银行",
+    tag: "city",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/广州银行.svg",
+    url: "http://www.gzcb.com.cn/sy/ywbl/flbz/whhlb/",
+  },
+  {
+    key: "hsbc",
+    label: "汇丰银行（中国）",
+    tag: "foreign",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/HSBC.svg",
+    url: "https://www.services.cn-banking.hsbc.com.cn/PublicContent/common/rate/zh/exchange-rates.html",
   },
   {
     key: "hsbank",

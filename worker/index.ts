@@ -519,6 +519,8 @@ const HANGZHOU_FOREX_PAGE =
   "https://www.hzbank.com.cn/hzyh/gjyw/bjfw24/whpj/index.html";
 const SHANGHAI_FOREX_API =
   "https://www.bosc.cn/apiQry/apiQry/qryMcForexch";
+const NANJING_FOREX_PAGE =
+  "https://ebank.njcb.com.cn/perbank/PB00000016exchangeRateQry.do";
 const KYLC_FOREX_BASE = "https://www.kylc.com/bank/rmbfx";
 
 const KYLC_FOREX_BANKS: Record<
@@ -537,6 +539,7 @@ const KYLC_FOREX_BANKS: Record<
   pab: { code: "pab", label: "平安银行" },
   cgb: { code: "cgb", label: "广发银行" },
   dongguancb: { code: "dongguancb", label: "东莞银行" },
+  nbcb: { code: "nbcb", label: "宁波银行" },
 };
 const FOREX_CACHE_URL = "https://cards-viewer.internal/api/forex";
 const FOREX_CACHE_SECONDS = 55;
@@ -717,7 +720,10 @@ type BankKey =
   | "cgb"
   | "ningbo"
   | "hangzhou"
-  | "shanghai";
+  | "shanghai"
+  | "nanjing"
+  | "guangzhou"
+  | "hsbc";
 
 type ForexPayload = {
   fetchedAt: string;
@@ -1426,6 +1432,45 @@ async function fetchShengjingForex(): Promise<ForexBank> {
   return { source: "盛京银行外汇牌价", updatedAt, rates };
 }
 
+async function fetchNanjingForex(): Promise<ForexBank> {
+  const response = await fetchWithTimeout(NANJING_FOREX_PAGE, {
+    headers: {
+      accept: "text/html,application/xhtml+xml",
+      "accept-language": "zh-CN,zh;q=0.9",
+      referer: "https://ebank.njcb.com.cn/",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok) throw new Error(`南京银行牌价请求失败（${response.status}）`);
+  const html = await response.text();
+  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+  const rates: ForexRate[] = [];
+  for (const row of rows) {
+    const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(
+      (cell) => htmlText(cell[1]),
+    );
+    if (cells.length < 7) continue;
+    const currencyName = cells[0].replace(/\s+/g, "");
+    const code = BOC_CURRENCY_CODES[currencyName] || "";
+    if (!code) continue;
+    const unit = Number.parseFloat(cells[1] || "100");
+    const spotBuy = normalizeRate(cells[4], unit);
+    const spotSell = normalizeRate(cells[5], unit);
+    if (!spotBuy && !spotSell) continue;
+    rates.push({
+      name: CURRENCY_NAMES[code] || currencyName,
+      code,
+      unit: "100.00",
+      spotBuy,
+      spotSell,
+      cashBuy: normalizeRate(cells[2], unit),
+      cashSell: normalizeRate(cells[3], unit),
+    });
+  }
+  if (!rates.length) throw new Error("南京银行暂未返回牌价数据");
+  return { source: "南京银行外汇牌价", updatedAt: "", rates };
+}
+
 async function fetchHangzhouForex(): Promise<ForexBank> {
   const response = await fetchWithTimeout(HANGZHOU_FOREX_PAGE, {
     headers: {
@@ -1612,6 +1657,8 @@ async function handleForexApi(
       ["hangzhou", "杭州银行", fetchHangzhouForex],
       ["shanghai", "上海银行", fetchShanghaiForex],
       ["dongguan", "东莞银行", () => fetchKylcForex("dongguancb")],
+      ["ningbo", "宁波银行", () => fetchKylcForex("nbcb")],
+      ["nanjing", "南京银行", fetchNanjingForex],
     ];
     const results = await Promise.allSettled(
       fetchers.map(([, , fetcher]) => fetcher()),
