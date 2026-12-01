@@ -553,6 +553,7 @@ const KYLC_FOREX_BANKS: Record<
   hsbc: { code: "hsbc", label: "汇丰银行（中国）" },
   gzcb: { code: "gzcb", label: "广州银行" },
   sdebank: { code: "sdebank", label: "顺德农村商业银行" },
+  bob: { code: "bob", label: "北京银行" },
 };
 const FOREX_CACHE_URL = "https://cards-viewer.internal/api/forex";
 const FOREX_CACHE_SECONDS = 55;
@@ -1922,6 +1923,7 @@ async function handleForexApi(
       ["hsbc", "汇丰银行（中国）", () => fetchKylcForex("hsbc")],
       ["guangzhou", "广州银行", () => fetchKylcForex("gzcb")],
       ["shunde", "顺德农村商业银行", () => fetchKylcForex("sdebank")],
+      ["beijing", "北京银行", () => fetchKylcForex("bob")],
       ["bjrcb", "北京农村商业银行", fetchBjrcbForex],
       ["shrcb", "上海农村商业银行", fetchShrcbForex],
       ["nanjing", "南京银行", fetchNanjingForex],
