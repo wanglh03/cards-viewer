@@ -173,7 +173,7 @@ const BANKS: {
     label: "渤海银行",
     tag: "city",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/渤海银行.svg",
-    url: "https://www.cbhb.com.cn/cbhbank/jrgj/whpj/index.shtml",
+    url: "https://www.cbhb.com.cn/cbhbank/apply/whpj/whpj.shtml",
   },
   {
     key: "shengjing",

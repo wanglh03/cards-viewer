@@ -507,6 +507,10 @@ const HUAXING_FOREX_API =
   "https://www.ghbank.com.cn/product/findForeignExchangeList";
 const SHENGJING_FOREX_PAGE =
   "https://www.shengjingbank.com.cn/exchangeRate.html";
+const BOHAI_FOREX_PAGE =
+  "https://www.cbhb.com.cn/cbhbank/apply/whpj/whpj.shtml";
+const KUNLUN_FOREX_API =
+  "https://www.klb.cn/eportal/ui?moduleId=f890654976aa4948842a46bbbfc82758&struts.portlet.mode=view&struts.portlet.action=/portlet/whpjj!getWHPJList.action";
 const KYLC_FOREX_BASE = "https://www.kylc.com/bank/rmbfx";
 
 const KYLC_FOREX_BANKS: Record<
@@ -1232,6 +1236,83 @@ async function fetchHuaxingForex(): Promise<ForexBank> {
   return { source: "广东华兴银行外汇牌价", updatedAt, rates };
 }
 
+async function fetchBohaiForex(): Promise<ForexBank> {
+  const response = await fetchWithTimeout(BOHAI_FOREX_PAGE, {
+    headers: {
+      accept: "text/html,application/xhtml+xml",
+      "accept-language": "zh-CN,zh;q=0.9",
+      referer: "https://www.cbhb.com.cn/",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok) throw new Error(`渤海银行牌价请求失败（${response.status}）`);
+  const html = await response.text();
+  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
+  const rates: ForexRate[] = [];
+  for (const row of rows) {
+    const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(
+      (cell) => htmlText(cell[1]),
+    );
+    if (cells.length < 4) continue;
+    const code = cells[0].match(/\(([A-Z]{3})\)/)?.[1] || "";
+    if (!code) continue;
+    const spotBuy = normalizeRate(cells[1]);
+    const cashBuy = normalizeRate(cells[2]);
+    const spotSell = normalizeRate(cells[3]);
+    if (!spotBuy && !spotSell) continue;
+    rates.push({
+      name: CURRENCY_NAMES[code] || CURRENCY_NAMES[code] || code,
+      code,
+      unit: "100.00",
+      spotBuy,
+      spotSell,
+      cashBuy,
+      cashSell: spotSell,
+    });
+  }
+  if (!rates.length) throw new Error("渤海银行暂未返回牌价数据");
+  return { source: "渤海银行外汇牌价", updatedAt: "", rates };
+}
+
+async function fetchKunlunForex(): Promise<ForexBank> {
+  const response = await fetchWithTimeout(KUNLUN_FOREX_API, {
+    method: "POST",
+    headers: {
+      accept: "*/*",
+      referer: "https://www.klb.cn/kunlbank/490032/index.html",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok) throw new Error(`昆仑银行牌价请求失败（${response.status}）`);
+  const payload = (await response.json()) as Record<string, unknown>[];
+  const rates: ForexRate[] = [];
+  let updatedAt = "";
+  for (const row of Array.isArray(payload) ? payload : []) {
+    if (String(row.jbb || "") !== "CNY") continue;
+    const code = String(row.jyb || "");
+    if (!/^[A-Z]{3}$/.test(code)) continue;
+    const unit = Number.parseFloat(String(row.unit || 100));
+    if (!updatedAt) {
+      const date = String(row.tradeDate || "");
+      const time = String(row.date_show || "");
+      if (/^\d{8}$/.test(date)) {
+        updatedAt = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)} ${time}`;
+      }
+    }
+    rates.push({
+      name: CURRENCY_NAMES[code] || code,
+      code,
+      unit: "100.00",
+      spotBuy: normalizeRate(row.exchBidPrice, unit),
+      spotSell: normalizeRate(row.exchAskPrice, unit),
+      cashBuy: normalizeRate(row.cashBidPrice, unit),
+      cashSell: normalizeRate(row.cashAskPrice, unit),
+    });
+  }
+  if (!rates.length) throw new Error("昆仑银行暂未返回牌价数据");
+  return { source: "昆仑银行外汇牌价", updatedAt, rates };
+}
+
 async function fetchShengjingForex(): Promise<ForexBank> {
   const response = await fetchWithTimeout(SHENGJING_FOREX_PAGE, {
     headers: {
@@ -1375,6 +1456,8 @@ async function handleForexApi(
       ["spdb", "上海浦东发展银行", () => fetchKylcForex("spdb")],
       ["ceb", "中国光大银行", () => fetchKylcForex("ceb")],
       ["shengjing", "盛京银行", fetchShengjingForex],
+      ["cbhb", "渤海银行", fetchBohaiForex],
+      ["klb", "昆仑银行", fetchKunlunForex],
       ["czb", "浙商银行", () => fetchKylcForex("czb")],
       ["cmbc", "中国民生银行", () => fetchKylcForex("cmbc")],
       ["citic", "中信银行", () => fetchKylcForex("citic")],
