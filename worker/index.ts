@@ -1814,7 +1814,7 @@ async function fetchWelabForex(): Promise<ForexBank> {
       "user-agent": BROWSER_USER_AGENT,
     },
   });
-  if (!response.ok) throw new Error(`WeLab 汇率请求失败（${response.status}）`);
+  if (!response.ok) throw new Error(`汇立银行汇率请求失败（${response.status}）`);
   const payload = (await response.json()) as {
     metadata?: {
       banks?: Record<string, { rateLastUpdatedAt?: number }>;
@@ -1832,24 +1832,56 @@ async function fetchWelabForex(): Promise<ForexBank> {
       })()
     : "";
   const pairs: ForexPair[] = [];
+  const rates: ForexRate[] = [];
+  const cnyHkd = Number.parseFloat(
+    payload.data?.CNY?.wlbRate?.rate || "",
+  );
+  const format = (value: number) =>
+    value.toFixed(4).replace(/\.?0+$/, "");
+  if (Number.isFinite(cnyHkd) && cnyHkd > 0) {
+    rates.push({
+      name: CURRENCY_NAMES.HKD || "港币",
+      code: "HKD",
+      unit: "100.00",
+      spotBuy: format(100 / cnyHkd),
+      spotSell: format(100 / cnyHkd),
+      cashBuy: format(100 / cnyHkd),
+      cashSell: format(100 / cnyHkd),
+    });
+  }
   for (const [code, item] of Object.entries(payload.data || {})) {
-    if (!/^[A-Z]{3}$/.test(code) || code === "HKD") continue;
-    const rate = item.wlbRate?.rate;
-    if (!rate || !Number.isFinite(Number.parseFloat(rate))) continue;
+    if (!/^[A-Z]{3}$/.test(code) || code === "HKD" || code === "CNY") continue;
+    const rateText = item.wlbRate?.rate;
+    const rate = Number.parseFloat(rateText || "");
+    if (!rateText || !Number.isFinite(rate)) continue;
     pairs.push({
       base: code,
       quote: "HKD",
       // The WeLab leaderboard publishes one HKD-per-unit rate per currency.
-      buy: rate,
-      sell: rate,
+      buy: rateText,
+      sell: rateText,
       updatedAt,
     });
+    if (Number.isFinite(cnyHkd) && cnyHkd > 0) {
+      const cnyPer100 = (100 * rate) / cnyHkd;
+      rates.push({
+        name: CURRENCY_NAMES[code] || code,
+        code,
+        unit: "100.00",
+        spotBuy: format(cnyPer100),
+        spotSell: format(cnyPer100),
+        cashBuy: format(cnyPer100),
+        cashSell: format(cnyPer100),
+      });
+    }
   }
-  if (!pairs.length) throw new Error("WeLab Bank 暂未返回汇率数据");
+  if (!pairs.length && !rates.length) {
+    throw new Error("汇立银行暂未返回汇率数据");
+  }
   return {
-    source: "WeLab Bank 汇率",
+    source: "汇立银行汇率",
     updatedAt,
-    rates: [],
+    rates,
     pairs,
   };
 }
@@ -1967,7 +1999,7 @@ async function handleForexApi(
       ["dongguan", "东莞银行", () => fetchKylcForex("dongguancb")],
       ["ningbo", "宁波银行", () => fetchKylcForex("nbcb")],
       ["hsbc", "汇丰银行（中国）", () => fetchKylcForex("hsbc")],
-      ["welab", "WeLab Bank", fetchWelabForex],
+      ["welab", "汇立银行", fetchWelabForex],
       ["guangzhou", "广州银行", () => fetchKylcForex("gzcb")],
       ["shunde", "顺德农村商业银行", () => fetchKylcForex("sdebank")],
       ["beijing", "北京银行", () => fetchKylcForex("bob")],

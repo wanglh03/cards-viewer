@@ -328,7 +328,7 @@ const BANKS: {
   },
   {
     key: "welab",
-    label: "WeLab Bank",
+    label: "汇立银行",
     tag: "foreign",
     logoUrl: "https://www.welab.bank/uploads/We_Lab_Bank_logo_en_b54140e004.png",
     url: "https://www.welab.bank/zh-CN/feature/fx-daily-leaderboard/",
