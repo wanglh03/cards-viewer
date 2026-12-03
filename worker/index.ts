@@ -490,6 +490,8 @@ const CIB_FOREX_PAGE =
   "https://personalbank.cib.com.cn/pers/main/pubinfo/ifxQuotationQuery.do";
 const CIB_FOREX_LIST =
   "https://personalbank.cib.com.cn/pers/main/pubinfo/ifxQuotationQuery/list";
+const WELAB_FX_JSON =
+  "https://www.welab.bank/generated/fx/fx_rate.json";
 const BOC_FOREX_PAGE = "https://www.boc.cn/sourcedb/whpj/";
 const ABC_FOREX_API =
   "https://ewealth-abchina-com.translate.goog/app/data/api/DataService/ExchangeRateV2?_x_tr_sl=auto&_x_tr_tl=zh-CN&_x_tr_hl=zh-CN";
@@ -748,6 +750,7 @@ type BankKey =
   | "nanjing"
   | "guangzhou"
   | "hsbc"
+  | "welab"
   | "shunde"
   | "beijing"
   | "bjrcb"
@@ -1803,6 +1806,54 @@ async function fetchShrcbForex(): Promise<ForexBank> {
     : new Error("上海农商银行暂未返回牌价数据");
 }
 
+async function fetchWelabForex(): Promise<ForexBank> {
+  const response = await fetchWithTimeout(WELAB_FX_JSON, {
+    headers: {
+      accept: "application/json",
+      referer: "https://www.welab.bank/zh-CN/feature/fx-daily-leaderboard/",
+      "user-agent": BROWSER_USER_AGENT,
+    },
+  });
+  if (!response.ok) throw new Error(`WeLab 汇率请求失败（${response.status}）`);
+  const payload = (await response.json()) as {
+    metadata?: {
+      banks?: Record<string, { rateLastUpdatedAt?: number }>;
+    };
+    data?: Record<string, { wlbRate?: { rate?: string } }>;
+    createdAt?: number;
+  };
+  const second = payload.metadata?.banks?.WELAB_BANK?.rateLastUpdatedAt ||
+    payload.createdAt ||
+    0;
+  const updatedAt = second
+    ? (() => {
+        const date = new Date(second * 1000 + 8 * 3_600_000);
+        return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")} ${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}:${String(date.getUTCSeconds()).padStart(2, "0")}`;
+      })()
+    : "";
+  const pairs: ForexPair[] = [];
+  for (const [code, item] of Object.entries(payload.data || {})) {
+    if (!/^[A-Z]{3}$/.test(code) || code === "HKD") continue;
+    const rate = item.wlbRate?.rate;
+    if (!rate || !Number.isFinite(Number.parseFloat(rate))) continue;
+    pairs.push({
+      base: code,
+      quote: "HKD",
+      // The WeLab leaderboard publishes one HKD-per-unit rate per currency.
+      buy: rate,
+      sell: rate,
+      updatedAt,
+    });
+  }
+  if (!pairs.length) throw new Error("WeLab Bank 暂未返回汇率数据");
+  return {
+    source: "WeLab Bank 汇率",
+    updatedAt,
+    rates: [],
+    pairs,
+  };
+}
+
 async function fetchKylcForex(key: string): Promise<ForexBank> {
   const meta = KYLC_FOREX_BANKS[key];
   if (!meta) throw new Error("未配置该银行牌价源");
@@ -1916,6 +1967,7 @@ async function handleForexApi(
       ["dongguan", "东莞银行", () => fetchKylcForex("dongguancb")],
       ["ningbo", "宁波银行", () => fetchKylcForex("nbcb")],
       ["hsbc", "汇丰银行（中国）", () => fetchKylcForex("hsbc")],
+      ["welab", "WeLab Bank", fetchWelabForex],
       ["guangzhou", "广州银行", () => fetchKylcForex("gzcb")],
       ["shunde", "顺德农村商业银行", () => fetchKylcForex("sdebank")],
       ["beijing", "北京银行", () => fetchKylcForex("bob")],
