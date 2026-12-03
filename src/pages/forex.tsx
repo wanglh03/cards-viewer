@@ -454,21 +454,19 @@ function discountedCibRate(rate: ForexRate): ForexRate | null {
   const buy = rateNumber(rate.spotBuy);
   const sell = rateNumber(rate.spotSell);
   if (buy === null || sell === null) return null;
-  const cashSell = rateNumber(rate.cashSell);
-  const ask = cashSell ?? sell;
-  // Use the actual bid/ask pair (spot buy + cash sell) to form the
-  // mid, and keep full precision until the final display rounding.
-  const mid = (buy + ask) / 2;
+  // CIB's promo prices are the 50% spread around the spot mid.
+  // Both buy and sell use the spot quotes; cash quotes are irrelevant here.
+  const mid = (buy + sell) / 2;
   const promoBuy = mid - (mid - buy) / 2;
-  const promoAsk = mid + (ask - mid) / 2;
+  const promoAsk = mid + (sell - mid) / 2;
   const format = (value: number) =>
     value.toFixed(4).replace(/\.?0+$/, "");
   return {
     ...rate,
     spotBuy: format(promoBuy),
     spotSell: format(promoAsk),
-    cashBuy: format(promoBuy),
-    cashSell: format(promoAsk),
+    cashBuy: rate.cashBuy,
+    cashSell: rate.cashSell,
   };
 }
 
@@ -634,7 +632,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const promoRate = cibRate ? discountedCibRate(cibRate) : null;
   const displayRates = selectedRates.map((rate, index) =>
     !isCrossPair && ORDERED_BANKS[index].key === "cib" && promoRate
-      ? { ...promoRate, spotSell: promoRate.cashSell }
+      ? { ...promoRate }
       : rate,
   );
   const bankRows = ORDERED_BANKS.map((bank, index) => ({
@@ -709,7 +707,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           "CNY",
           bank.label,
           rateNumber(rate.spotBuy),
-          rateNumber(bank.key === "cib" ? rate.cashSell : rate.spotSell),
+          rateNumber(rate.spotSell),
           bankData.updatedAt,
         );
       }
@@ -876,11 +874,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     const leftSell =
       leftCurrency === "CNY"
         ? 100
-        : bank.key === "cib" && leftRate
-          ? rateNumber(leftRate.cashSell)
-          : leftRate
-            ? rateNumber(leftRate.spotSell)
-            : null;
+        : leftRate
+          ? rateNumber(leftRate.spotSell)
+          : null;
     const rightBuy =
       rightCurrency === "CNY"
         ? 100
@@ -890,11 +886,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     const rightSell =
       rightCurrency === "CNY"
         ? 100
-        : bank.key === "cib" && rightRate
-          ? rateNumber(rightRate.cashSell)
-          : rightRate
-            ? rateNumber(rightRate.spotSell)
-            : null;
+        : rightRate
+          ? rateNumber(rightRate.spotSell)
+          : null;
     if (
       leftBuy === null ||
       leftSell === null ||
@@ -1338,11 +1332,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             const changed = changedCells.has(cellKey);
                             const originalValue =
                               isPromo && originalRate
-                                ? originalRate[
-                                    column.key === "spotSell"
-                                      ? "cashSell"
-                                      : "spotBuy"
-                                  ]
+                                ? originalRate[column.key]
                                 : "";
                             return (
                               <td
@@ -1377,7 +1367,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 <span>
                   {isCrossPair
                     ? "外汇买卖牌价按 1 单位基础货币报价；仅比较银行买入/卖出。"
-                    : "牌价以外币 100 为单位；仅比较银行买入/卖出，兴业银行买入按现汇买入、卖出按现钞卖出五折价参与比较。"}
+                    : "牌价以外币 100 为单位；仅比较银行买入/卖出，兴业银行买入、卖出均按现汇价五折参与比较。"}
                 </span>
                 <span>实际成交价以各银行网点为准。</span>
               </div>
@@ -1525,11 +1515,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             : false;
                           const originalValue =
                             item?.row.isPromo && item.row.originalRate
-                              ? item.row.originalRate[
-                                  column.key === "spotSell"
-                                    ? "cashSell"
-                                    : "spotBuy"
-                                ]
+                              ? item.row.originalRate[column.key]
                               : "";
                           return (
                             <td
