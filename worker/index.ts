@@ -1901,6 +1901,14 @@ async function fetchWelabComparison(
       sell: "",
       updatedAt,
     });
+    pairs.push({
+      base: "HKD",
+      quote: code,
+      // The reverse direction is the reciprocal quote, buy-only as well.
+      buy: format(1 / rate),
+      sell: "",
+      updatedAt,
+    });
     if (Number.isFinite(cnyHkd) && cnyHkd > 0) {
       const cnyPer100 = (100 * rate) / cnyHkd;
       rates.push({

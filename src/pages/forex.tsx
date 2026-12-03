@@ -750,30 +750,31 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       const reverse = pairs.find(
         (pair) => pair.base === rightCurrency && pair.quote === leftCurrency,
       );
-      const buy = direct
-        ? rateNumber(direct.buy)
-        : reverse
-          ? rateNumber(reverse.sell)
+      const directBuy = direct ? rateNumber(direct.buy) : null;
+      const directSell = direct ? rateNumber(direct.sell) : null;
+      const reverseBuy = reverse ? rateNumber(reverse.buy) : null;
+      const reverseSell = reverse ? rateNumber(reverse.sell) : null;
+      const crossBuy = direct
+        ? directBuy
+        : reverseSell !== null && reverseSell !== 0
+          ? 1 / reverseSell
           : null;
-      const sell = direct
-        ? rateNumber(direct.sell)
-        : reverse
-          ? rateNumber(reverse.buy)
+      const crossSell = direct
+        ? directSell
+        : reverseBuy !== null
+          ? 1 / reverseBuy
           : null;
-      if (buy === null || sell === null) return undefined;
-      const crossBuy = direct ? buy : sell ? 1 / sell : null;
-      const crossSell = direct ? sell : buy ? 1 / buy : null;
-      if (crossBuy === null || crossSell === null) return undefined;
+      if (crossBuy === null && crossSell === null) return undefined;
       const formatCross = (value: number) =>
         value.toFixed(6).replace(/\.?0+$/, "");
       return {
         name: `${currencyName(leftCurrency)}/${currencyName(rightCurrency)}`,
         code: rightCurrency,
         unit: "1",
-        spotBuy: formatCross(crossBuy),
-        spotSell: formatCross(crossSell),
-        cashBuy: formatCross(crossBuy),
-        cashSell: formatCross(crossSell),
+        spotBuy: crossBuy !== null ? formatCross(crossBuy) : "",
+        spotSell: crossSell !== null ? formatCross(crossSell) : "",
+        cashBuy: crossBuy !== null ? formatCross(crossBuy) : "",
+        cashSell: crossSell !== null ? formatCross(crossSell) : "",
       } satisfies ForexRate;
     }
     return bankData?.rates.find((rate) => rate.code === tableSelected);
