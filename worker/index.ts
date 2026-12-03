@@ -1861,30 +1861,18 @@ async function fetchWelabComparison(
   const format = (value: number) =>
     value.toFixed(4).replace(/\.?0+$/, "");
   const pairs: ForexPair[] = [];
-  for (const [code, item] of Object.entries(payload.data || {})) {
-    if (!/^[A-Z]{3}$/.test(code) || code === "HKD" || code === "CNY") {
-      continue;
-    }
-    const rateText =
-      bankCode === "WELAB_BANK"
-        ? item.wlbRate?.rate
-        : item.rates?.find((quote) => quote.bankCode === bankCode)?.rate;
-    const rate = Number.parseFloat(rateText || "");
-    if (!rateText || !Number.isFinite(rate)) continue;
+  const usd = payload.data?.USD;
+  const usdRate =
+    bankCode === "WELAB_BANK"
+      ? usd?.wlbRate?.rate
+      : usd?.rates?.find((quote) => quote.bankCode === bankCode)?.rate;
+  if (usdRate && Number.isFinite(Number.parseFloat(usdRate))) {
     pairs.push({
-      base: code,
+      base: "USD",
       quote: "HKD",
-      // Bank buys the foreign currency when it is the base currency.
-      buy: rateText,
-      sell: "",
-      updatedAt,
-    });
-    pairs.push({
-      base: "HKD",
-      quote: code,
-      // With HKD as the base, the same quote is a bank-sell quote.
+      // Only shown for HKD -> USD, as a bank-sell quote.
       buy: "",
-      sell: format(1 / rate),
+      sell: usdRate,
       updatedAt,
     });
   }

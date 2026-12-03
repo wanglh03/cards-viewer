@@ -424,6 +424,14 @@ const ORDERED_BANKS = [...BANKS].sort((a, b) => {
   return BANK_TAG_ORDER[a.tag] - BANK_TAG_ORDER[b.tag];
 });
 
+const HK_COMPARISON_KEYS = new Set<BankKey>([
+  "welab",
+  "hsbc-hk",
+  "bochk",
+  "hsb",
+  "dbs-hk",
+]);
+
 const CURRENCY_PRIORITY = [
   "USD",
   "EUR",
@@ -733,6 +741,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
 
   const banks = data?.banks;
   const isCrossPair = leftCurrency !== "CNY" && rightCurrency !== "CNY";
+  const showHkComparison =
+    leftCurrency === "HKD" && rightCurrency === "USD";
+  const visibleBanks = ORDERED_BANKS.filter(
+    (bank) => !HK_COMPARISON_KEYS.has(bank.key) || showHkComparison,
+  );
   const tableSelected = isCrossPair
     ? ""
     : rightCurrency !== "CNY"
@@ -740,7 +753,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       : leftCurrency !== "CNY"
         ? leftCurrency
         : selected;
-  const selectedRates = ORDERED_BANKS.map((bank) => {
+  const selectedRates = visibleBanks.map((bank) => {
     const bankData = banks?.[bank.key];
     if (isCrossPair) {
       const pairs = bankData?.pairs || [];
@@ -792,11 +805,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     : banks?.cib?.rates.find((rate) => rate.code === tableSelected);
   const promoRate = cibRate ? discountedCibRate(cibRate) : null;
   const displayRates = selectedRates.map((rate, index) =>
-    !isCrossPair && ORDERED_BANKS[index].key === "cib" && promoRate
+    !isCrossPair && visibleBanks[index].key === "cib" && promoRate
       ? { ...promoRate }
       : rate,
   );
-  const bankRows = ORDERED_BANKS.map((bank, index) => ({
+  const bankRows = visibleBanks.map((bank, index) => ({
     bank,
     bankData: banks?.[bank.key],
     rate: displayRates[index],
