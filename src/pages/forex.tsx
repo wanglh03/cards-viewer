@@ -1050,15 +1050,20 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             : "选择货币，对比多家银行人民币对外币牌价。"
         }
         action={
-          <button
-            type="button"
-            className="quiet-button min-h-10"
-            onClick={() => void load()}
-            disabled={busyRef.current || loading}
-          >
-            {loading ? <Spinner size={15} /> : <RefreshCw size={15} />}
-            刷新
-          </button>
+          <div className="flex items-center gap-2">
+            <a className="quiet-button min-h-10" href="/forex/best">
+              最优银行
+            </a>
+            <button
+              type="button"
+              className="quiet-button min-h-10"
+              onClick={() => void load()}
+              disabled={busyRef.current || loading}
+            >
+              {loading ? <Spinner size={15} /> : <RefreshCw size={15} />}
+              刷新
+            </button>
+          </div>
         }
       />
 
@@ -1317,7 +1322,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             </div>
                             <p className="mt-1 text-xs text-muted">
                               {bankData?.updatedAt
-                                ? timeOnly(bankData.updatedAt)
+                                ? formatBankTime(bankData.updatedAt)
                                 : bankData
                                   ? formatUpdateDate()
                                   : "暂无数据"}
@@ -1573,7 +1578,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                       </span>
                                     </span>
                                     <span className="text-xs font-normal text-muted">
-                                      {timeOnly(
+                                      {formatBankTime(
                                         item.row.bankData?.updatedAt || "",
                                       )}
                                     </span>
@@ -1595,6 +1600,244 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           )}
         </>
       ) : null}
+    </Shell>
+  );
+}
+
+type BestQuote = {
+  bank: (typeof BANKS)[number];
+  rate: string;
+  updatedAt: string;
+};
+
+type BestRow = {
+  code: string;
+  name: string;
+  buy: BestQuote[];
+  sell: BestQuote[];
+};
+
+function buildBestRows(data: ForexPayload | null): BestRow[] {
+  const groups = new Map<
+    string,
+    {
+      name: string;
+      buys: { bank: (typeof BANKS)[number]; value: number; rate: string; updatedAt: string }[];
+      sells: { bank: (typeof BANKS)[number]; value: number; rate: string; updatedAt: string }[];
+    }
+  >();
+  for (const bank of ORDERED_BANKS) {
+    const bankData = data?.banks[bank.key];
+    if (!bankData) continue;
+    for (const rawRate of bankData.rates) {
+      if (rawRate.code === "CNY") continue;
+      const rate = bank.key === "cib" ? discountedCibRate(rawRate) : rawRate;
+      if (!rate) continue;
+      const buy = rateNumber(rate.spotBuy);
+      const sell = rateNumber(rate.spotSell);
+      if (buy === null || sell === null) continue;
+      const group = groups.get(rate.code) || {
+        name: rate.name,
+        buys: [],
+        sells: [],
+      };
+      group.name = rate.name || group.name;
+      group.buys.push({
+        bank,
+        value: buy,
+        rate: rate.spotBuy,
+        updatedAt: bankData.updatedAt,
+      });
+      group.sells.push({
+        bank,
+        value: sell,
+        rate: rate.spotSell,
+        updatedAt: bankData.updatedAt,
+      });
+      groups.set(rate.code, group);
+    }
+  }
+  const priority = [
+    "USD",
+    "HKD",
+    "EUR",
+    "JPY",
+    "GBP",
+    "AUD",
+    "CAD",
+    "SGD",
+    "CHF",
+    "NZD",
+    "THB",
+    "KRW",
+    "TWD",
+    "MOP",
+  ];
+  return [...groups.entries()]
+    .map(([code, group]) => ({
+      code,
+      name: group.name,
+      buy: group.buys.sort((a, b) => b.value - a.value).slice(0, 2),
+      sell: group.sells.sort((a, b) => a.value - b.value).slice(0, 2),
+    }))
+    .sort((a, b) => {
+      const ai = priority.indexOf(a.code);
+      const bi = priority.indexOf(b.code);
+      if (ai !== -1 || bi !== -1) {
+        return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+      }
+      return a.code.localeCompare(b.code);
+    });
+}
+
+export function ForexBestPage() {
+  const [data, setData] = useState<ForexPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/forex", { cache: "no-store" });
+      const text = await response.text();
+      let payload: ForexPayload | { error?: string };
+      try {
+        payload = JSON.parse(text) as ForexPayload | { error?: string };
+      } catch {
+        throw new Error("牌价接口暂时不可用，请稍后重试。");
+      }
+      if (!response.ok || !("banks" in payload)) {
+        throw new Error(
+          "error" in payload && payload.error ? payload.error : "牌价暂时无法获取",
+        );
+      }
+      setData(payload);
+      setError("");
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "牌价获取失败，请稍后重试。",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const rows = useMemo(() => buildBestRows(data), [data]);
+  const cell = (quote: BestQuote | undefined) =>
+    quote ? (
+      <div className="flex flex-col items-center gap-1">
+        <span className="flex items-center gap-1.5">
+          <SmartImage
+            src={quote.bank.logoUrl}
+            alt=""
+            className="size-4 shrink-0"
+            imgClassName="size-full object-contain"
+            spinnerSize={8}
+          />
+          <a
+            className="font-semibold text-ink hover:text-accent hover:underline"
+            href={quote.bank.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {quote.bank.label}
+          </a>
+        </span>
+        <span className="font-mono text-base font-bold text-ink">
+          {formatRate(quote.rate)}
+        </span>
+        {quote.updatedAt && (
+          <span className="text-[10px] text-muted">
+            {formatBankTime(quote.updatedAt)}
+          </span>
+        )}
+      </div>
+    ) : (
+      <span className="text-muted">—</span>
+    );
+
+  return (
+    <Shell title="人民币兑换最优银行 · 卡面图鉴">
+      <PageHeading
+        title="人民币兑换最优银行"
+        description="按当前牌价，为每种货币列出人民币购汇、结汇各自最优的两家银行。"
+        action={
+          <div className="flex items-center gap-2">
+            <a className="quiet-button min-h-10" href="/forex">
+              牌价对比
+            </a>
+            <button
+              type="button"
+              className="quiet-button min-h-10"
+              onClick={() => void load()}
+              disabled={loading}
+            >
+              {loading ? <Spinner size={15} /> : <RefreshCw size={15} />}
+              刷新
+            </button>
+          </div>
+        }
+      />
+      {error ? (
+        <div className="panel mt-4 p-6 text-center text-sm text-muted">
+          <p>{error}</p>
+          <button
+            type="button"
+            className="quiet-button mt-3"
+            onClick={() => void load()}
+          >
+            重试
+          </button>
+        </div>
+      ) : loading && !rows.length ? (
+        <div className="grid min-h-[220px] place-items-center">
+          <Spinner size={24} />
+        </div>
+      ) : (
+        <section className="panel mt-4 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="mx-auto w-full min-w-[980px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-line bg-soft/60 text-xs text-muted">
+                  <th className="px-4 py-3 text-center font-semibold">货币</th>
+                  <th className="px-4 py-3 text-center font-semibold">购汇最优 1</th>
+                  <th className="px-4 py-3 text-center font-semibold">购汇最优 2</th>
+                  <th className="px-4 py-3 text-center font-semibold">结汇最优 1</th>
+                  <th className="px-4 py-3 text-center font-semibold">结汇最优 2</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.code} className="border-b border-line/70 last:border-0">
+                    <td className="px-4 py-4 text-center">
+                      <a
+                        className="font-mono font-bold text-ink hover:text-accent hover:underline"
+                        href={`/forex/${row.code}`}
+                      >
+                        {row.code}
+                      </a>
+                      <p className="mt-0.5 text-xs text-muted">{row.name}</p>
+                    </td>
+                    <td className="px-4 py-4 text-center">{cell(row.sell[0])}</td>
+                    <td className="px-4 py-4 text-center">{cell(row.sell[1])}</td>
+                    <td className="px-4 py-4 text-center">{cell(row.buy[0])}</td>
+                    <td className="px-4 py-4 text-center">{cell(row.buy[1])}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="border-t border-line px-4 py-3 text-xs text-muted">
+            购汇为人民币换外币，取银行卖出价最低；结汇为外币换人民币，取银行买入价最高。牌价以外币 100 为单位，兴业银行为五折价。
+          </div>
+        </section>
+      )}
     </Shell>
   );
 }
