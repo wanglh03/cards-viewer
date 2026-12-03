@@ -284,7 +284,7 @@ const BANKS: {
     label: "北京农村商业银行",
     tag: "rural",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/北京农村商业银行.svg",
-    url: "https://www.bjrcb.com/pc/cn/index/whpj/list_1.shtml",
+    url: "https://www.kylc.com/bank/rmbfx/b-bjrcb.html",
   },
   {
     key: "shrcb",
