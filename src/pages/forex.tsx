@@ -58,6 +58,10 @@ type BankKey =
   | "guangzhou"
   | "hsbc"
   | "welab"
+  | "hsbc-hk"
+  | "bochk"
+  | "hsb"
+  | "dbs-hk"
   | "shunde"
   | "beijing"
   | "bjrcb"
@@ -331,6 +335,34 @@ const BANKS: {
     label: "匯立銀行",
     tag: "foreign",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/匯立銀行.png",
+    url: "https://www.welab.bank/zh-CN/feature/fx-daily-leaderboard/",
+  },
+  {
+    key: "hsbc-hk",
+    label: "香港上海滙豐銀行",
+    tag: "foreign",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/HSBC.svg",
+    url: "https://www.welab.bank/zh-CN/feature/fx-daily-leaderboard/",
+  },
+  {
+    key: "bochk",
+    label: "中國銀行(香港)",
+    tag: "foreign",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/中国银行.svg",
+    url: "https://www.welab.bank/zh-CN/feature/fx-daily-leaderboard/",
+  },
+  {
+    key: "hsb",
+    label: "恒生銀行",
+    tag: "foreign",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/恒生銀行.svg",
+    url: "https://www.welab.bank/zh-CN/feature/fx-daily-leaderboard/",
+  },
+  {
+    key: "dbs-hk",
+    label: "星展銀行(香港)",
+    tag: "foreign",
+    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/DBS.svg",
     url: "https://www.welab.bank/zh-CN/feature/fx-daily-leaderboard/",
   },
   {

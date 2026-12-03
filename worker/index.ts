@@ -751,6 +751,10 @@ type BankKey =
   | "guangzhou"
   | "hsbc"
   | "welab"
+  | "hsbc-hk"
+  | "bochk"
+  | "hsb"
+  | "dbs-hk"
   | "shunde"
   | "beijing"
   | "bjrcb"
@@ -1806,7 +1810,26 @@ async function fetchShrcbForex(): Promise<ForexBank> {
     : new Error("上海农商银行暂未返回牌价数据");
 }
 
-async function fetchWelabForex(): Promise<ForexBank> {
+type WelabPayload = {
+  metadata?: {
+    banks?: Record<string, { rateLastUpdatedAt?: number }>;
+  };
+  data?: Record<
+    string,
+    {
+      wlbRate?: { rate?: string };
+      rates?: { bankCode?: string; rate?: string }[];
+    }
+  >;
+  createdAt?: number;
+};
+
+let welabPayloadCache: { at: number; payload: WelabPayload } | null = null;
+
+async function fetchWelabPayload(): Promise<WelabPayload> {
+  if (welabPayloadCache && Date.now() - welabPayloadCache.at < 55_000) {
+    return welabPayloadCache.payload;
+  }
   const response = await fetchWithTimeout(WELAB_FX_JSON, {
     headers: {
       accept: "application/json",
@@ -1815,51 +1838,63 @@ async function fetchWelabForex(): Promise<ForexBank> {
     },
   });
   if (!response.ok) throw new Error(`匯立銀行匯率请求失败（${response.status}）`);
-  const payload = (await response.json()) as {
-    metadata?: {
-      banks?: Record<string, { rateLastUpdatedAt?: number }>;
-    };
-    data?: Record<string, { wlbRate?: { rate?: string } }>;
-    createdAt?: number;
-  };
-  const second = payload.metadata?.banks?.WELAB_BANK?.rateLastUpdatedAt ||
-    payload.createdAt ||
-    0;
-  const updatedAt = second
-    ? (() => {
-        const date = new Date(second * 1000 + 8 * 3_600_000);
-        return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")} ${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}:${String(date.getUTCSeconds()).padStart(2, "0")}`;
-      })()
-    : "";
-  const pairs: ForexPair[] = [];
-  const rates: ForexRate[] = [];
+  const payload = (await response.json()) as WelabPayload;
+  welabPayloadCache = { at: Date.now(), payload };
+  return payload;
+}
+
+function welabTimestamp(second: number | undefined) {
+  if (!second) return "";
+  const date = new Date(second * 1000 + 8 * 3_600_000);
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")} ${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}:${String(date.getUTCSeconds()).padStart(2, "0")}`;
+}
+
+async function fetchWelabComparison(
+  bankCode: string,
+  label: string,
+): Promise<ForexBank> {
+  const payload = await fetchWelabPayload();
   const cnyHkd = Number.parseFloat(
     payload.data?.CNY?.wlbRate?.rate || "",
   );
+  const updatedAt = welabTimestamp(
+    payload.metadata?.banks?.[bankCode]?.rateLastUpdatedAt ||
+      payload.createdAt,
+  );
   const format = (value: number) =>
     value.toFixed(4).replace(/\.?0+$/, "");
+  const pairs: ForexPair[] = [];
+  const rates: ForexRate[] = [];
+
   if (Number.isFinite(cnyHkd) && cnyHkd > 0) {
+    const hkdBuy = format(100 / cnyHkd);
     rates.push({
       name: CURRENCY_NAMES.HKD || "港币",
       code: "HKD",
       unit: "100.00",
-      spotBuy: format(100 / cnyHkd),
-      spotSell: format(100 / cnyHkd),
-      cashBuy: format(100 / cnyHkd),
-      cashSell: format(100 / cnyHkd),
+      spotBuy: hkdBuy,
+      spotSell: "",
+      cashBuy: hkdBuy,
+      cashSell: "",
     });
   }
+
   for (const [code, item] of Object.entries(payload.data || {})) {
-    if (!/^[A-Z]{3}$/.test(code) || code === "HKD" || code === "CNY") continue;
-    const rateText = item.wlbRate?.rate;
+    if (!/^[A-Z]{3}$/.test(code) || code === "HKD" || code === "CNY") {
+      continue;
+    }
+    const rateText =
+      bankCode === "WELAB_BANK"
+        ? item.wlbRate?.rate
+        : item.rates?.find((quote) => quote.bankCode === bankCode)?.rate;
     const rate = Number.parseFloat(rateText || "");
     if (!rateText || !Number.isFinite(rate)) continue;
     pairs.push({
       base: code,
       quote: "HKD",
-      // The WeLab leaderboard publishes one HKD-per-unit rate per currency.
+      // WeLab only publishes the bank-buy side; leave bank-sell blank.
       buy: rateText,
-      sell: rateText,
+      sell: "",
       updatedAt,
     });
     if (Number.isFinite(cnyHkd) && cnyHkd > 0) {
@@ -1869,21 +1904,42 @@ async function fetchWelabForex(): Promise<ForexBank> {
         code,
         unit: "100.00",
         spotBuy: format(cnyPer100),
-        spotSell: format(cnyPer100),
+        spotSell: "",
         cashBuy: format(cnyPer100),
-        cashSell: format(cnyPer100),
+        cashSell: "",
       });
     }
   }
+
   if (!pairs.length && !rates.length) {
-    throw new Error("匯立銀行暂未返回汇率数据");
+    throw new Error(`${label}暂未返回汇率数据`);
   }
   return {
-    source: "匯立銀行匯率",
+    source: `${label}汇率`,
     updatedAt,
     rates,
     pairs,
   };
+}
+
+function fetchWelabForex() {
+  return fetchWelabComparison("WELAB_BANK", "匯立銀行");
+}
+
+function fetchHsbcHkForex() {
+  return fetchWelabComparison("HSBC", "香港上海滙豐銀行");
+}
+
+function fetchBochkForex() {
+  return fetchWelabComparison("BOCHK", "中國銀行(香港)");
+}
+
+function fetchHsbForex() {
+  return fetchWelabComparison("HSB", "恒生銀行");
+}
+
+function fetchDbsHkForex() {
+  return fetchWelabComparison("DBS", "星展銀行(香港)");
 }
 
 async function fetchKylcForex(key: string): Promise<ForexBank> {
@@ -2000,6 +2056,10 @@ async function handleForexApi(
       ["ningbo", "宁波银行", () => fetchKylcForex("nbcb")],
       ["hsbc", "汇丰银行（中国）", () => fetchKylcForex("hsbc")],
       ["welab", "匯立銀行", fetchWelabForex],
+      ["hsbc-hk", "香港上海滙豐銀行", fetchHsbcHkForex],
+      ["bochk", "中國銀行(香港)", fetchBochkForex],
+      ["hsb", "恒生銀行", fetchHsbForex],
+      ["dbs-hk", "星展銀行(香港)", fetchDbsHkForex],
       ["guangzhou", "广州银行", () => fetchKylcForex("gzcb")],
       ["shunde", "顺德农村商业银行", () => fetchKylcForex("sdebank")],
       ["beijing", "北京银行", () => fetchKylcForex("bob")],
