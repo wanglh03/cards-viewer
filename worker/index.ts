@@ -1207,6 +1207,31 @@ async function fetchBocomForex(): Promise<ForexBank> {
     if (cells.length < 6) continue;
     const code = cells[0].match(/\(([A-Z]{3})\/CNY\)/)?.[1] || "";
     if (!code) continue;
+    if (
+      ![
+        "USD",
+        "HKD",
+        "EUR",
+        "GBP",
+        "JPY",
+        "AUD",
+        "CAD",
+        "KRW",
+        "MOP",
+        "SGD",
+        "CHF",
+        "NZD",
+        "THB",
+        "DKK",
+        "NOK",
+        "PHP",
+        "SEK",
+        "TWD",
+        "MYR",
+      ].includes(code)
+    ) {
+      continue;
+    }
     const unit = cells[1];
     rates.push({
       name: cells[0].replace(/\(.*\)/, "").trim() || CURRENCY_NAMES[code] || code,
