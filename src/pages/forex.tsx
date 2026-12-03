@@ -439,7 +439,7 @@ function codeFromPath(path: string) {
 function readForexPair(path: string) {
   const params = new URLSearchParams(window.location.search);
   const fallback = codeFromPath(path);
-  let left = params.get("from") || params.get("cur1") || "CNY";
+  let left = params.get("from") || "CNY";
   let right = params.get("to") || fallback || "HKD";
   if (left === right) {
     left = "CNY";
