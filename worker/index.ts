@@ -1872,9 +1872,17 @@ async function fetchWelabComparison(
     const rate = Number.parseFloat(rateText || "");
     if (!rateText || !Number.isFinite(rate)) continue;
     pairs.push({
+      base: code,
+      quote: "HKD",
+      // Bank buys the foreign currency when it is the base currency.
+      buy: rateText,
+      sell: "",
+      updatedAt,
+    });
+    pairs.push({
       base: "HKD",
       quote: code,
-      // Only shown when HKD is the "from" currency, in the bank-sell column.
+      // With HKD as the base, the same quote is a bank-sell quote.
       buy: "",
       sell: format(1 / rate),
       updatedAt,
