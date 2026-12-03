@@ -1700,8 +1700,9 @@ async function fetchBjrcbForex(): Promise<ForexBank> {
 
 async function fetchShrcbForex(): Promise<ForexBank> {
   const candidates: string[] = [];
+  const shanghaiNow = new Date(Date.now() + 8 * 3_600_000);
   for (const offset of [1, 0]) {
-    const date = new Date(Date.now() - offset * 86_400_000);
+    const date = new Date(shanghaiNow.getTime() - offset * 86_400_000);
     const y = date.getUTCFullYear();
     const m = String(date.getUTCMonth() + 1).padStart(2, "0");
     const d = String(date.getUTCDate()).padStart(2, "0");
