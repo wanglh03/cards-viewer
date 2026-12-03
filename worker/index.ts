@@ -1733,6 +1733,24 @@ async function fetchShrcbForex(): Promise<ForexBank> {
       for (const row of rows) {
         const code = String(row.currencyPair || "").match(/^([A-Z]{3})CNY$/)?.[1];
         if (!code) continue;
+        if (
+          ![
+            "USD",
+            "CAD",
+            "GBP",
+            "JPY",
+            "EUR",
+            "HKD",
+            "SGD",
+            "AUD",
+            "AED",
+            "NZD",
+            "THB",
+            "CHF",
+          ].includes(code)
+        ) {
+          continue;
+        }
         if (latestDate && String(row.tradeDate || "") !== latestDate) continue;
         const buy = normalizeRate(row.custBid ?? row.bid);
         const sell = normalizeRate(row.custOffer ?? row.offer);
