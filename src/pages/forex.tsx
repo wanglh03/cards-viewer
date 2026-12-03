@@ -125,6 +125,10 @@ const CURRENCY_LABELS: Record<string, string> = {
   JOD: "约旦第纳尔",
 };
 
+function currencyLabel(code: string) {
+  return code === "CNY" ? "人民币" : CURRENCY_LABELS[code] || code;
+}
+
 const BANKS: {
   key: BankKey;
   label: string;
@@ -1740,11 +1744,11 @@ function buildBestRows(data: ForexPayload | null): BestRow[] {
       const sell = rateNumber(rate.spotSell);
       if (buy === null || sell === null) continue;
       const group = groups.get(rate.code) || {
-        name: rate.name,
+        name: currencyLabel(rate.code),
         buys: [],
         sells: [],
       };
-      group.name = rate.name || group.name;
+      group.name = currencyLabel(rate.code) || group.name;
       group.buys.push({
         bank,
         value: buy,
