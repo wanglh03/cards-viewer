@@ -754,15 +754,17 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       const directSell = direct ? rateNumber(direct.sell) : null;
       const reverseBuy = reverse ? rateNumber(reverse.buy) : null;
       const reverseSell = reverse ? rateNumber(reverse.sell) : null;
-      const crossBuy = direct
-        ? directBuy
-        : reverseSell !== null && reverseSell !== 0
-          ? 1 / reverseSell
+      // The table quotes the FROM currency per one TO currency.
+      // If the pair is stored in the opposite direction, invert it.
+      const crossBuy = reverse
+        ? reverseBuy
+        : directSell !== null && directSell !== 0
+          ? 1 / directSell
           : null;
-      const crossSell = direct
-        ? directSell
-        : reverseBuy !== null
-          ? 1 / reverseBuy
+      const crossSell = reverse
+        ? reverseSell
+        : directBuy !== null && directBuy !== 0
+          ? 1 / directBuy
           : null;
       if (crossBuy === null && crossSell === null) return undefined;
       const formatCross = (value: number) =>
