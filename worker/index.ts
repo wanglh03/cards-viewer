@@ -1854,9 +1854,13 @@ async function fetchWelabComparison(
   label: string,
 ): Promise<ForexBank> {
   const payload = await fetchWelabPayload();
-  const cnyHkd = Number.parseFloat(
-    payload.data?.CNY?.wlbRate?.rate || "",
-  );
+  const cnyRateText =
+    bankCode === "WELAB_BANK"
+      ? payload.data?.CNY?.wlbRate?.rate
+      : payload.data?.CNY?.rates?.find(
+          (quote) => quote.bankCode === bankCode,
+        )?.rate;
+  const cnyHkd = Number.parseFloat(cnyRateText || "");
   const updatedAt = welabTimestamp(
     payload.metadata?.banks?.[bankCode]?.rateLastUpdatedAt ||
       payload.createdAt,
