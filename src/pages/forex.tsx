@@ -742,7 +742,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const banks = data?.banks;
   const isCrossPair = leftCurrency !== "CNY" && rightCurrency !== "CNY";
   const showHkComparison =
-    leftCurrency === "HKD" && rightCurrency === "USD";
+    leftCurrency === "HKD" && rightCurrency !== "CNY";
   const visibleBanks = ORDERED_BANKS.filter(
     (bank) => !HK_COMPARISON_KEYS.has(bank.key) || showHkComparison,
   );
