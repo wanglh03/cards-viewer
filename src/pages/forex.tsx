@@ -1160,7 +1160,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 </button>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-soft p-3">
+              <div className="min-w-0 rounded-xl border border-line p-3">
                 <p className="text-xs font-semibold text-muted">金额</p>
                 <div className="mt-1 flex items-center gap-2">
                   <input
@@ -1175,7 +1175,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                     aria-label={`金额（${calcRightCurrency}）`}
                   />
                   <select
-                    className="w-[7.5rem] max-w-[42%] shrink-0 rounded bg-surface px-1.5 py-1 text-xs font-bold text-ink outline-none"
+                    className="w-[7.5rem] max-w-[42%] shrink-0 rounded bg-soft px-1.5 py-1 text-xs font-bold text-ink outline-none"
                     value={rightCurrency}
                     onChange={(event) =>
                       selectRightCurrency(event.target.value)
@@ -1265,16 +1265,16 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           {viewMode === "banks" ? (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[210px] table-fixed border-collapse text-sm sm:min-w-[760px]">
+                <table className="mx-auto w-full min-w-[210px] table-fixed border-collapse text-sm sm:min-w-[760px]">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
-                      <th className="w-[200px] px-3 py-3 text-left font-semibold sm:w-[300px] sm:px-4">
+                      <th className="w-[200px] px-3 py-3 text-center font-semibold sm:w-[300px] sm:px-4">
                         银行
                       </th>
                       {TABLE_COLUMNS.map((column) => (
                         <th
                           key={column.key}
-                          className="px-4 py-3 text-right font-semibold"
+                          className="px-4 py-3 text-center font-semibold"
                         >
                           {column.label}
                         </th>
@@ -1290,8 +1290,8 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             isPromo ? "bg-amber-50/40 dark:bg-amber-950/20" : ""
                           }`}
                         >
-                          <td className="px-3 py-4 sm:px-4">
-                            <div className="flex min-w-0 items-center gap-2">
+                          <td className="px-3 py-4 text-center sm:px-4">
+                            <div className="flex min-w-0 items-center justify-center gap-2">
                               <SmartImage
                                 src={bank.logoUrl}
                                 alt=""
@@ -1344,7 +1344,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             return (
                               <td
                                 key={column.key}
-                                className={`px-4 py-4 text-right font-mono ${
+                                className={`px-4 py-4 text-center font-mono ${
                                   isBest
                                     ? "bg-emerald-100/80 font-bold text-emerald-900 dark:bg-emerald-400/30 dark:text-emerald-50"
                                     : ""
@@ -1394,31 +1394,31 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               </div>
               {bugAlerts.length ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] border-collapse text-sm">
+                  <table className="mx-auto w-full min-w-[720px] border-collapse text-sm">
                     <thead>
                       <tr className="border-b border-line bg-soft/60 text-xs text-muted">
-                        <th className="px-4 py-3 text-left font-semibold">
+                        <th className="px-4 py-3 text-center font-semibold">
                           货币对
                         </th>
-                        <th className="px-4 py-3 text-left font-semibold">
+                        <th className="px-4 py-3 text-center font-semibold">
                           中间货币
                         </th>
-                        <th className="px-4 py-3 text-left font-semibold">
+                        <th className="px-4 py-3 text-center font-semibold">
                           买入银行
                         </th>
-                        <th className="px-4 py-3 text-right font-semibold">
+                        <th className="px-4 py-3 text-center font-semibold">
                           买入价
                         </th>
-                        <th className="px-4 py-3 text-left font-semibold">
+                        <th className="px-4 py-3 text-center font-semibold">
                           卖出银行
                         </th>
-                        <th className="px-4 py-3 text-right font-semibold">
+                        <th className="px-4 py-3 text-center font-semibold">
                           卖出价
                         </th>
-                        <th className="px-4 py-3 text-right font-semibold">
+                        <th className="px-4 py-3 text-center font-semibold">
                           价差
                         </th>
-                        <th className="px-4 py-3 text-right font-semibold">
+                        <th className="px-4 py-3 text-center font-semibold">
                           比例
                         </th>
                       </tr>
@@ -1429,13 +1429,13 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                           key={`${alert.pair}-${alert.buyBank}-${alert.sellBank}`}
                           className="border-b border-line/70 last:border-0"
                         >
-                          <td className="px-4 py-3 font-mono font-semibold text-ink">
+                          <td className="px-4 py-3 text-center font-mono font-semibold text-ink">
                             {alert.pair}
                           </td>
-                          <td className="px-4 py-3 font-mono text-muted">
+                          <td className="px-4 py-3 text-center font-mono text-muted">
                             {alert.middle}
                           </td>
-                          <td className="px-4 py-3 text-muted">
+                          <td className="px-4 py-3 text-center text-muted">
                             <span className="inline-flex items-center gap-1.5">
                               <SmartImage
                                 src={
@@ -1451,10 +1451,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                               {alert.buyBank}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono">
+                          <td className="px-4 py-3 text-center font-mono">
                             {alert.buyPrice.toFixed(4).replace(/\.?0+$/, "")}
                           </td>
-                          <td className="px-4 py-3 text-muted">
+                          <td className="px-4 py-3 text-center text-muted">
                             <span className="inline-flex items-center gap-1.5">
                               <SmartImage
                                 src={
@@ -1470,13 +1470,13 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                               {alert.sellBank}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono">
+                          <td className="px-4 py-3 text-center font-mono">
                             {alert.sellPrice.toFixed(4).replace(/\.?0+$/, "")}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                          <td className="px-4 py-3 text-center font-mono font-bold text-emerald-700 dark:text-emerald-300">
                             +{alert.spread.toFixed(4).replace(/\.?0+$/, "")}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono font-bold text-ink">
+                          <td className="px-4 py-3 text-center font-mono font-bold text-ink">
                             {(alert.ratio * 100).toFixed(2)}%
                           </td>
                         </tr>
@@ -1493,13 +1493,13 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           ) : (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[360px] table-fixed border-collapse text-sm sm:min-w-[520px]">
+                <table className="mx-auto w-full min-w-[360px] table-fixed border-collapse text-sm sm:min-w-[520px]">
                   <thead>
                     <tr className="border-b border-line bg-soft/60 text-xs text-muted">
                       {TABLE_COLUMNS.map((column) => (
                         <th
                           key={column.key}
-                          className="w-1/2 px-3 py-3 text-left font-semibold"
+                          className="w-1/2 px-3 py-3 text-center font-semibold"
                         >
                           {column.label}
                         </th>
@@ -1531,7 +1531,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                           return (
                             <td
                               key={column.key}
-                              className={`px-3 py-3 align-top ${
+                              className={`px-3 py-3 text-center align-top ${
                                 rank === 0
                                   ? "bg-emerald-100/80 dark:bg-emerald-400/30"
                                   : ""
@@ -1539,7 +1539,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             >
                               {item ? (
                                 <div className="flex min-w-0 flex-col gap-1">
-                                  <div className="flex min-w-0 items-center gap-1.5">
+                                  <div className="flex min-w-0 items-center justify-center gap-1.5">
                                     <SmartImage
                                       src={item.row.bank.logoUrl}
                                       alt=""
@@ -1556,7 +1556,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                                       </span>
                                     )}
                                   </div>
-                                  <div className="flex flex-wrap items-center justify-between gap-1">
+                                  <div className="flex flex-wrap items-center justify-center gap-2">
                                     <span className="flex items-center gap-1">
                                       {originalValue && (
                                         <span className="text-xs font-normal text-muted line-through">
