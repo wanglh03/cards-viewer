@@ -569,7 +569,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const [rightCurrency, setRightCurrency] = useState("HKD");
   const [leftAmount, setLeftAmount] = useState("1000");
   const [rightAmount, setRightAmount] = useState("");
-  const [viewMode, setViewMode] = useState<"banks" | "price" | "bugs">("banks");
+  const [viewMode, setViewMode] = useState<"banks" | "price" | "best" | "bugs">("banks");
   const [changedCells, setChangedCells] = useState<Set<string>>(new Set());
   const [pulse, setPulse] = useState(0);
   const previousRatesRef = useRef<Map<string, string>>(new Map());
@@ -1130,20 +1130,15 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             : "选择货币，对比多家银行人民币对外币牌价。"
         }
         action={
-          <div className="flex items-center gap-2">
-            <a className="quiet-button min-h-10" href="/forex/best">
-              最优银行
-            </a>
-            <button
-              type="button"
-              className="quiet-button min-h-10"
-              onClick={() => void load()}
-              disabled={busyRef.current || loading}
-            >
-              {loading ? <Spinner size={15} /> : <RefreshCw size={15} />}
-              刷新
-            </button>
-          </div>
+          <button
+            type="button"
+            className="quiet-button min-h-10"
+            onClick={() => void load()}
+            disabled={busyRef.current || loading}
+          >
+            {loading ? <Spinner size={15} /> : <RefreshCw size={15} />}
+            刷新
+          </button>
         }
       />
 
@@ -1341,6 +1336,18 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               <button
                 type="button"
                 className={`rounded-full px-3 py-1.5 transition ${
+                  viewMode === "best"
+                    ? "bg-surface text-ink shadow-sm"
+                    : "text-muted"
+                }`}
+                onClick={() => setViewMode("best")}
+                aria-pressed={viewMode === "best"}
+              >
+                最优银行
+              </button>
+              <button
+                type="button"
+                className={`rounded-full px-3 py-1.5 transition ${
                   viewMode === "bugs"
                     ? "bg-surface text-ink shadow-sm"
                     : "text-muted"
@@ -1354,9 +1361,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             <span className="text-xs text-muted">
               {viewMode === "price"
                 ? "每列按价格排序，同价时间较新在前"
-                : viewMode === "bugs"
-                  ? "仅展示卖出价低于买入价且获利 ≥1% 的组合"
-                  : "同一货币下对比各银行"}
+                : viewMode === "best"
+                  ? "人民币购汇、结汇各取最优两家"
+                  : viewMode === "bugs"
+                    ? "仅展示卖出价低于买入价且获利 ≥1% 的组合"
+                    : "同一货币下对比各银行"}
             </span>
           </div>
 
@@ -1584,6 +1593,8 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 </div>
               )}
             </section>
+          ) : viewMode === "best" ? (
+            <BestRatesPanel data={data} />
           ) : (
             <section className="panel mt-3 overflow-hidden">
               <div className="overflow-x-auto">
@@ -1781,44 +1792,7 @@ function buildBestRows(data: ForexPayload | null): BestRow[] {
     });
 }
 
-export function ForexBestPage() {
-  const [data, setData] = useState<ForexPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await fetch("/api/forex", { cache: "no-store" });
-      const text = await response.text();
-      let payload: ForexPayload | { error?: string };
-      try {
-        payload = JSON.parse(text) as ForexPayload | { error?: string };
-      } catch {
-        throw new Error("牌价接口暂时不可用，请稍后重试。");
-      }
-      if (!response.ok || !("banks" in payload)) {
-        throw new Error(
-          "error" in payload && payload.error ? payload.error : "牌价暂时无法获取",
-        );
-      }
-      setData(payload);
-      setError("");
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "牌价获取失败，请稍后重试。",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
+function BestRatesPanel({ data }: { data: ForexPayload | null }) {
   const rows = useMemo(() => buildBestRows(data), [data]);
   const cell = (quote: BestQuote | undefined) =>
     quote ? (
@@ -1854,44 +1828,19 @@ export function ForexBestPage() {
     );
 
   return (
-    <Shell title="人民币兑换最优银行 · 卡面图鉴">
-      <PageHeading
-        title="人民币兑换最优银行"
-        description="按当前牌价，为每种货币列出人民币购汇、结汇各自最优的两家银行。"
-        action={
-          <div className="flex items-center gap-2">
-            <a className="quiet-button min-h-10" href="/forex">
-              牌价对比
-            </a>
-            <button
-              type="button"
-              className="quiet-button min-h-10"
-              onClick={() => void load()}
-              disabled={loading}
-            >
-              {loading ? <Spinner size={15} /> : <RefreshCw size={15} />}
-              刷新
-            </button>
-          </div>
-        }
-      />
-      {error ? (
-        <div className="panel mt-4 p-6 text-center text-sm text-muted">
-          <p>{error}</p>
-          <button
-            type="button"
-            className="quiet-button mt-3"
-            onClick={() => void load()}
-          >
-            重试
-          </button>
-        </div>
-      ) : loading && !rows.length ? (
-        <div className="grid min-h-[220px] place-items-center">
-          <Spinner size={24} />
+    <section className="panel mt-3 overflow-hidden">
+      <div className="border-b border-line px-4 py-3">
+        <h3 className="text-sm font-bold text-ink">人民币兑换最优银行</h3>
+        <p className="mt-0.5 text-xs text-muted">
+          每种货币列出人民币购汇、结汇各自最优的两家银行。
+        </p>
+      </div>
+      {!rows.length ? (
+        <div className="px-4 py-10 text-center text-sm text-muted">
+          暂无可比较的牌价。
         </div>
       ) : (
-        <section className="panel mt-4 overflow-hidden">
+        <>
           <div className="overflow-x-auto">
             <table className="mx-auto w-full min-w-[980px] border-collapse text-sm">
               <thead>
@@ -1927,8 +1876,8 @@ export function ForexBestPage() {
           <div className="border-t border-line px-4 py-3 text-xs text-muted">
             购汇为人民币换外币，取银行卖出价最低；结汇为外币换人民币，取银行买入价最高。牌价以外币 100 为单位，兴业银行为五折价。
           </div>
-        </section>
+        </>
       )}
-    </Shell>
+    </section>
   );
 }

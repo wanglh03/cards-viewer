@@ -57,9 +57,6 @@ const AuthPage = lazy(() =>
 const ForexPage = lazy(() =>
   import("../pages/forex").then((module) => ({ default: module.ForexPage })),
 );
-const ForexBestPage = lazy(() =>
-  import("../pages/forex").then((module) => ({ default: module.ForexBestPage })),
-);
 
 function PersonalRoute({ kind }: { kind: "credit" | "wallet" }) {
   const { cards, loading } = useCards(kind);
@@ -93,7 +90,6 @@ export function App() {
   else if (path === "/luhn") page = <LuhnPage />;
   else if (path === "/interest") page = <InterestPage />;
   else if (path === "/withdrawal") page = <WithdrawalPage />;
-  else if (path === "/forex/best") page = <ForexBestPage />;
   else if (path === "/forex" || /^\/forex\/[a-z]{3}$/i.test(path))
     page = <ForexPage path={path} />;
   else if (path === "/my") page = <MyPage />;
