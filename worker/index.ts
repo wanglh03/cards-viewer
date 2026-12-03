@@ -1798,11 +1798,14 @@ async function fetchKylcForex(key: string): Promise<ForexBank> {
     );
     if (!updatedAt && dateText) {
       const parsed = dateText.match(
-        /^(?:(\d{4})-)?(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})/,
+        /^(?:(\d{4})-)?(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?/,
       );
       if (parsed) {
         const dateYear = parsed[1] || String(year);
-        updatedAt = `${dateYear}-${parsed[2].padStart(2, "0")}-${parsed[3].padStart(2, "0")} ${parsed[4].padStart(2, "0")}:${parsed[5]}:00`;
+        const datePart = `${dateYear}-${parsed[2].padStart(2, "0")}-${parsed[3].padStart(2, "0")}`;
+        updatedAt = parsed[4]
+          ? `${datePart} ${parsed[4].padStart(2, "0")}:${parsed[5]}:00`
+          : datePart;
       }
     }
     rates.push({
