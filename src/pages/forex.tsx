@@ -422,6 +422,22 @@ function timeValue(value: string) {
   return Number.isFinite(timestamp) ? timestamp : 0;
 }
 
+function localDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function isStaleQuote(value: string | undefined, now = new Date()) {
+  if (!value || now.getHours() < 7) return false;
+  const match =
+    value.match(/(\d{4})-(\d{2})-(\d{2})/) ||
+    value.match(/(\d{4})(\d{2})(\d{2})/);
+  if (!match) return false;
+  return `${match[1]}-${match[2]}-${match[3]}` < localDateKey(now);
+}
+
 function bestValue(
   rates: (ForexRate | undefined)[],
   key: (typeof RATE_COLUMNS)[number]["key"],
@@ -637,6 +653,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     if (!a.rate && b.rate) return 1;
     return 0;
   });
+  const now = new Date();
   const priceColumns = TABLE_COLUMNS.map((column) =>
     bankRows
       .map((row) => ({
@@ -648,6 +665,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           item.value !== null,
       )
       .sort((a, b) => {
+        const staleA = isStaleQuote(a.row.bankData?.updatedAt, now);
+        const staleB = isStaleQuote(b.row.bankData?.updatedAt, now);
+        if (staleA !== staleB) return staleA ? 1 : -1;
         const priceDiff = column.higherIsBetter
           ? b.value - a.value
           : a.value - b.value;
@@ -674,8 +694,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       bank: string,
       buy: number | null,
       sell: number | null,
+      updatedAt: string | undefined,
     ) => {
       if (buy === null || sell === null) return;
+      if (isStaleQuote(updatedAt, now)) return;
       const key = `${base}/${quote}`;
       const quotes = quotesByPair.get(key) || [];
       quotes.push({ bank, buy, sell });
@@ -693,6 +715,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           bank.label,
           rateNumber(rate.spotBuy),
           rateNumber(bank.key === "cib" ? rate.cashSell : rate.spotSell),
+          bankData.updatedAt,
         );
       }
       for (const pair of bankData.pairs || []) {
@@ -702,6 +725,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           bank.label,
           rateNumber(pair.buy),
           rateNumber(pair.sell),
+          pair.updatedAt || bankData.updatedAt,
         );
       }
     }
@@ -768,7 +792,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
         addAlert(pair, middle, quote.bank, quote.buy, quote.bank, quote.sell);
       }
     });
-    return alerts.sort((a, b) => b.spread - a.spread);
+    return alerts.sort((a, b) => b.ratio - a.ratio);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
@@ -1241,7 +1265,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
               {viewMode === "price"
                 ? "每列按价格排序，同价时间较新在前"
                 : viewMode === "bugs"
-                  ? "仅展示卖出价低于买入价且比例 ≥1% 的组合"
+                  ? "仅展示卖出价低于买入价且获利 ≥1% 的组合"
                   : "同一货币下对比各银行"}
             </span>
           </div>
@@ -1369,7 +1393,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 <div>
                   <h3 className="text-sm font-bold text-ink">投机倒把</h3>
                   <p className="mt-0.5 text-xs text-muted">
-                    跨银行及同银行内部：各货币对卖出价低于买入价且比例 ≥1%
+                    跨银行及同银行内部：各货币对卖出价低于买入价且获利 ≥1%
                   </p>
                 </div>
                 <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
@@ -1403,7 +1427,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                           价差
                         </th>
                         <th className="px-4 py-3 text-center font-semibold">
-                          比例
+                          获利
                         </th>
                       </tr>
                     </thead>
@@ -1470,7 +1494,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 </div>
               ) : (
                 <div className="px-4 py-10 text-center text-sm text-muted">
-                  当前没有卖出价低于买入价且比例 ≥1% 的组合。
+                  当前没有卖出价低于买入价且获利 ≥1% 的组合。
                 </div>
               )}
             </section>
