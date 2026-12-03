@@ -68,6 +68,63 @@ type ForexPayload = {
   errors: string[];
 };
 
+const CURRENCY_LABELS: Record<string, string> = {
+  CNY: "人民币",
+  USD: "美元",
+  HKD: "港币",
+  EUR: "欧元",
+  JPY: "日元",
+  GBP: "英镑",
+  AUD: "澳大利亚元",
+  CAD: "加拿大元",
+  SGD: "新加坡元",
+  CHF: "瑞士法郎",
+  NZD: "新西兰元",
+  THB: "泰铢",
+  KRW: "韩元",
+  TWD: "新台币",
+  MOP: "澳门元",
+  AED: "阿联酋迪拉姆",
+  MXN: "墨西哥比索",
+  SEK: "瑞典克朗",
+  NOK: "挪威克朗",
+  DKK: "丹麦克朗",
+  PHP: "菲律宾比索",
+  RUB: "俄罗斯卢布",
+  INR: "印度卢比",
+  IDR: "印尼卢比",
+  MYR: "马来西亚林吉特",
+  VND: "越南盾",
+  ZAR: "南非兰特",
+  BRL: "巴西雷亚尔",
+  TRY: "土耳其里拉",
+  SAR: "沙特里亚尔",
+  PLN: "波兰兹罗提",
+  CZK: "捷克克朗",
+  HUF: "匈牙利福林",
+  ILS: "以色列谢克尔",
+  KWD: "科威特第纳尔",
+  QAR: "卡塔尔里亚尔",
+  AOA: "安哥拉宽扎",
+  BDT: "孟加拉塔卡",
+  BWP: "博茨瓦纳普拉",
+  EGP: "埃及镑",
+  GHS: "加纳塞地",
+  KES: "肯尼亚先令",
+  KHR: "柬埔寨瑞尔",
+  KZT: "哈萨克斯坦坚戈",
+  NGN: "尼日利亚奈拉",
+  PKR: "巴基斯坦卢比",
+  TJS: "塔吉克斯坦索莫尼",
+  TZS: "坦桑尼亚先令",
+  XOF: "西非法郎",
+  ZMW: "赞比亚克瓦查",
+  MNT: "蒙古图格里克",
+  OMR: "阿曼里亚尔",
+  BHD: "巴林第纳尔",
+  JOD: "约旦第纳尔",
+};
+
 const BANKS: {
   key: BankKey;
   label: string;
@@ -1039,11 +1096,13 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
 
   function currencyName(code: string) {
     if (code === "CNY") return "人民币";
+    const label = CURRENCY_LABELS[code];
+    if (label) return label;
     for (const bank of ORDERED_BANKS) {
       const name = banks?.[bank.key]?.rates.find(
         (rate) => rate.code === code,
       )?.name;
-      if (name) return name;
+      if (name && name !== code) return name;
     }
     return code;
   }
@@ -1056,6 +1115,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   }
 
   function selectRightCurrency(code: string) {
+    if (code === leftCurrency) return;
     setRightCurrency(code);
     if (code !== "CNY" && options.includes(code)) selectCurrency(code);
   }
@@ -1149,11 +1209,18 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                   <select
                     className="w-[7.5rem] max-w-[45%] shrink-0 rounded bg-soft px-1.5 py-1 text-xs font-bold text-ink outline-none"
                     value={leftCurrency}
-                    onChange={(event) => setLeftCurrency(event.target.value)}
+                    onChange={(event) => {
+                      if (event.target.value === rightCurrency) return;
+                      setLeftCurrency(event.target.value);
+                    }}
                     aria-label="选择左侧货币"
                   >
                     {currencyChoices.map((code) => (
-                      <option key={code} value={code}>
+                      <option
+                        key={code}
+                        value={code}
+                        disabled={code === rightCurrency}
+                      >
                         {code} · {currencyName(code)}
                       </option>
                     ))}
@@ -1210,7 +1277,11 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                     aria-label="选择右侧货币"
                   >
                     {currencyChoices.map((code) => (
-                      <option key={code} value={code}>
+                      <option
+                        key={code}
+                        value={code}
+                        disabled={code === leftCurrency}
+                      >
                         {code} · {currencyName(code)}
                       </option>
                     ))}
