@@ -691,12 +691,6 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           ? "USD"
           : options[0] || "";
 
-  useEffect(() => {
-    if (!selected) return;
-    const nextPath = `/forex/${selected}`;
-    if (path !== nextPath) history.replaceState(null, "", nextPath);
-  }, [path, selected]);
-
   const banks = data?.banks;
   const isCrossPair = leftCurrency !== "CNY" && rightCurrency !== "CNY";
   const tableSelected = isCrossPair
@@ -1323,7 +1317,7 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
             </div>
 
             <p className="mt-3 text-xs text-muted">
-              左侧货币兑换右侧货币；箭头切换方向，按各银行当前方向最优价估算。
+              左侧货币兑换右侧货币；箭头交换两侧货币，按当前方向最优价估算。
             </p>
             {calcQuote && (
               <p className="mt-2 text-xs text-muted">
