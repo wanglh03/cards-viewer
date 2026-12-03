@@ -724,14 +724,16 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
       const crossBuy = direct ? buy : sell ? 1 / sell : null;
       const crossSell = direct ? sell : buy ? 1 / buy : null;
       if (crossBuy === null || crossSell === null) return undefined;
+      const formatCross = (value: number) =>
+        value.toFixed(6).replace(/\.?0+$/, "");
       return {
         name: `${currencyName(leftCurrency)}/${currencyName(rightCurrency)}`,
         code: rightCurrency,
         unit: "1",
-        spotBuy: String(crossBuy),
-        spotSell: String(crossSell),
-        cashBuy: String(crossBuy),
-        cashSell: String(crossSell),
+        spotBuy: formatCross(crossBuy),
+        spotSell: formatCross(crossSell),
+        cashBuy: formatCross(crossBuy),
+        cashSell: formatCross(crossSell),
       } satisfies ForexRate;
     }
     return bankData?.rates.find((rate) => rate.code === tableSelected);
