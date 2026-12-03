@@ -1854,13 +1854,6 @@ async function fetchWelabComparison(
   label: string,
 ): Promise<ForexBank> {
   const payload = await fetchWelabPayload();
-  const cnyRateText =
-    bankCode === "WELAB_BANK"
-      ? payload.data?.CNY?.wlbRate?.rate
-      : payload.data?.CNY?.rates?.find(
-          (quote) => quote.bankCode === bankCode,
-        )?.rate;
-  const cnyHkd = Number.parseFloat(cnyRateText || "");
   const updatedAt = welabTimestamp(
     payload.metadata?.banks?.[bankCode]?.rateLastUpdatedAt ||
       payload.createdAt,
@@ -1868,21 +1861,6 @@ async function fetchWelabComparison(
   const format = (value: number) =>
     value.toFixed(4).replace(/\.?0+$/, "");
   const pairs: ForexPair[] = [];
-  const rates: ForexRate[] = [];
-
-  if (Number.isFinite(cnyHkd) && cnyHkd > 0) {
-    const hkdBuy = format(100 / cnyHkd);
-    rates.push({
-      name: CURRENCY_NAMES.HKD || "港币",
-      code: "HKD",
-      unit: "100.00",
-      spotBuy: hkdBuy,
-      spotSell: "",
-      cashBuy: hkdBuy,
-      cashSell: "",
-    });
-  }
-
   for (const [code, item] of Object.entries(payload.data || {})) {
     if (!/^[A-Z]{3}$/.test(code) || code === "HKD" || code === "CNY") {
       continue;
@@ -1894,42 +1872,21 @@ async function fetchWelabComparison(
     const rate = Number.parseFloat(rateText || "");
     if (!rateText || !Number.isFinite(rate)) continue;
     pairs.push({
-      base: code,
-      quote: "HKD",
-      // WeLab comparison quotes are bank-sell quotes for the foreign currency.
-      buy: "",
-      sell: rateText,
-      updatedAt,
-    });
-    pairs.push({
       base: "HKD",
       quote: code,
-      // When HKD becomes the base, the bank is buying HKD.
-      buy: format(1 / rate),
-      sell: "",
+      // Only shown when HKD is the "from" currency, in the bank-sell column.
+      buy: "",
+      sell: format(1 / rate),
       updatedAt,
     });
-    if (Number.isFinite(cnyHkd) && cnyHkd > 0) {
-      const cnyPer100 = (100 * rate) / cnyHkd;
-      rates.push({
-        name: CURRENCY_NAMES[code] || code,
-        code,
-        unit: "100.00",
-        spotBuy: "",
-        spotSell: format(cnyPer100),
-        cashBuy: "",
-        cashSell: format(cnyPer100),
-      });
-    }
   }
-
-  if (!pairs.length && !rates.length) {
+  if (!pairs.length) {
     throw new Error(`${label}暂未返回汇率数据`);
   }
   return {
     source: `${label}汇率`,
     updatedAt,
-    rates,
+    rates: [],
     pairs,
   };
 }
