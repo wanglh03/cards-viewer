@@ -431,7 +431,7 @@ function codeFromPath(path: string) {
 function readForexPair(path: string) {
   const params = new URLSearchParams(window.location.search);
   const fallback = codeFromPath(path);
-  let left = params.get("cur1") || "CNY";
+  let left = params.get("from") || params.get("cur1") || "CNY";
   let right = params.get("to") || fallback || "HKD";
   if (left === right) {
     left = "CNY";
@@ -441,7 +441,7 @@ function readForexPair(path: string) {
 }
 
 function writeForexPair(left: string, right: string, replace = false) {
-  const url = `/forex?cur1=${encodeURIComponent(left)}&to=${encodeURIComponent(right)}`;
+  const url = `/forex?from=${encodeURIComponent(left)}&to=${encodeURIComponent(right)}`;
   history[replace ? "replaceState" : "pushState"](null, "", url);
 }
 
