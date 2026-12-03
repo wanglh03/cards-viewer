@@ -416,6 +416,11 @@ function timeOnly(value: string) {
   return formatBankTime(value).split(" ")[1] || "";
 }
 
+function formatUpdateDate() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 function timeValue(value: string) {
   const normalized = formatBankTime(value).replace(" ", "T");
   const timestamp = Date.parse(normalized);
@@ -1312,9 +1317,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                             </div>
                             <p className="mt-1 text-xs text-muted">
                               {bankData?.updatedAt
-                                ? formatBankTime(bankData.updatedAt)
+                                ? timeOnly(bankData.updatedAt)
                                 : bankData
-                                  ? "已更新"
+                                  ? formatUpdateDate()
                                   : "暂无数据"}
                             </p>
                           </td>
