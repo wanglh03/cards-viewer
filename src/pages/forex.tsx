@@ -428,6 +428,23 @@ function codeFromPath(path: string) {
   return path.match(/^\/forex\/([a-z]{3})$/i)?.[1]?.toUpperCase() || "";
 }
 
+function readForexPair(path: string) {
+  const params = new URLSearchParams(window.location.search);
+  const fallback = codeFromPath(path);
+  let left = params.get("cur1") || "CNY";
+  let right = params.get("to") || fallback || "HKD";
+  if (left === right) {
+    left = "CNY";
+    right = right === "CNY" ? "HKD" : right;
+  }
+  return { left, right };
+}
+
+function writeForexPair(left: string, right: string, replace = false) {
+  const url = `/forex?cur1=${encodeURIComponent(left)}&to=${encodeURIComponent(right)}`;
+  history[replace ? "replaceState" : "pushState"](null, "", url);
+}
+
 function rateNumber(value: string) {
   const parsed = Number.parseFloat(value);
   return Number.isFinite(parsed) ? parsed : null;
@@ -569,8 +586,9 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const [error, setError] = useState("");
   const [countdown, setCountdown] = useState(60);
   const [calcDirection, setCalcDirection] = useState<"ltr" | "rtl">("ltr");
-  const [leftCurrency, setLeftCurrency] = useState("CNY");
-  const [rightCurrency, setRightCurrency] = useState("HKD");
+  const initialPair = readForexPair(path);
+  const [leftCurrency, setLeftCurrency] = useState(initialPair.left);
+  const [rightCurrency, setRightCurrency] = useState(initialPair.right);
   const [leftAmount, setLeftAmount] = useState("1000");
   const [rightAmount, setRightAmount] = useState("");
   const [viewMode, setViewMode] = useState<"banks" | "price" | "best" | "bugs">("banks");
@@ -578,6 +596,24 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
   const [pulse, setPulse] = useState(0);
   const previousRatesRef = useRef<Map<string, string>>(new Map());
   const busyRef = useRef(false);
+
+  useEffect(() => {
+    const pair = readForexPair(path);
+    writeForexPair(pair.left, pair.right, true);
+    // Normalize old /forex/HKD links into the two-currency query form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const syncPair = () => {
+      if (location.pathname !== "/forex") return;
+      const pair = readForexPair(location.pathname);
+      setLeftCurrency(pair.left);
+      setRightCurrency(pair.right);
+    };
+    window.addEventListener("popstate", syncPair);
+    return () => window.removeEventListener("popstate", syncPair);
+  }, []);
 
   const load = useCallback(async () => {
     if (busyRef.current) return;
@@ -1111,17 +1147,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
     return code;
   }
 
-  function selectCurrency(code: string) {
-    if (!code || code === selected) return;
-    history.pushState(null, "", `/forex/${code}`);
-    window.dispatchEvent(new PopStateEvent("popstate"));
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
   function selectRightCurrency(code: string) {
     if (code === leftCurrency) return;
     setRightCurrency(code);
-    if (code !== "CNY" && options.includes(code)) selectCurrency(code);
+    writeForexPair(leftCurrency, code);
   }
 
   return (
@@ -1209,8 +1238,10 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                     className="w-[7.5rem] max-w-[45%] shrink-0 rounded bg-soft px-1.5 py-1 text-xs font-bold text-ink outline-none"
                     value={leftCurrency}
                     onChange={(event) => {
-                      if (event.target.value === rightCurrency) return;
-                      setLeftCurrency(event.target.value);
+                      const code = event.target.value;
+                      if (code === rightCurrency) return;
+                      setLeftCurrency(code);
+                      writeForexPair(code, rightCurrency);
                     }}
                     aria-label="选择左侧货币"
                   >
@@ -1234,13 +1265,15 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
                 <button
                   type="button"
                   className="grid size-10 place-items-center rounded-full border border-line bg-surface text-muted transition hover:border-accent/60 hover:text-accent-ink"
-                  onClick={() =>
-                    setCalcDirection((direction) =>
-                      direction === "ltr" ? "rtl" : "ltr",
-                    )
-                  }
-                  aria-label="切换兑换方向"
-                  title="切换兑换方向"
+                  onClick={() => {
+                    const nextLeft = rightCurrency;
+                    const nextRight = leftCurrency;
+                    setLeftCurrency(nextLeft);
+                    setRightCurrency(nextRight);
+                    writeForexPair(nextLeft, nextRight);
+                  }}
+                  aria-label="交换两侧货币"
+                  title="交换两侧货币"
                 >
                   <ArrowRight
                     size={16}
