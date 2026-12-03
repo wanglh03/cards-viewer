@@ -454,26 +454,22 @@ function discountedCibRate(rate: ForexRate): ForexRate | null {
   const buy = rateNumber(rate.spotBuy);
   const sell = rateNumber(rate.spotSell);
   if (buy === null || sell === null) return null;
-  const cashBuy = rateNumber(rate.cashBuy);
   const cashSell = rateNumber(rate.cashSell);
-  const discount = (bid: number, ask: number) => {
-    const mid = (bid + ask) / 2;
-    return {
-      buy: (mid - (mid - bid) / 2).toFixed(4).replace(/\.?0+$/, ""),
-      sell: (mid + (ask - mid) / 2).toFixed(4).replace(/\.?0+$/, ""),
-    };
-  };
-  const spot = discount(buy, sell);
-  const cash =
-    cashBuy !== null && cashSell !== null
-      ? discount(cashBuy, cashSell)
-      : { buy: "", sell: "" };
+  const mid = (buy + sell) / 2;
+  const promoBuy = mid - (mid - buy) / 2;
+  // CIB's promo sell is based on the cash sell quote, but the discount
+  // must be applied around the spot mid. Using the cash bid/ask midpoint
+  // can put the promo sell below the promo buy.
+  const promoAsk =
+    cashSell !== null ? mid + (cashSell - mid) / 2 : mid + (sell - mid) / 2;
+  const format = (value: number) =>
+    value.toFixed(4).replace(/\.?0+$/, "");
   return {
     ...rate,
-    spotBuy: spot.buy,
-    spotSell: spot.sell,
-    cashBuy: cash.buy,
-    cashSell: cash.sell,
+    spotBuy: format(promoBuy),
+    spotSell: format(promoAsk),
+    cashBuy: format(promoBuy),
+    cashSell: format(promoAsk),
   };
 }
 
