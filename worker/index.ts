@@ -1896,17 +1896,17 @@ async function fetchWelabComparison(
     pairs.push({
       base: code,
       quote: "HKD",
-      // WeLab only publishes the bank-buy side; leave bank-sell blank.
-      buy: rateText,
-      sell: "",
+      // WeLab comparison quotes are bank-sell quotes for the foreign currency.
+      buy: "",
+      sell: rateText,
       updatedAt,
     });
     pairs.push({
       base: "HKD",
       quote: code,
-      // The reverse direction is the reciprocal quote, buy-only as well.
-      buy: format(1 / rate),
-      sell: "",
+      // The reverse direction is the reciprocal bank-sell quote.
+      buy: "",
+      sell: format(1 / rate),
       updatedAt,
     });
     if (Number.isFinite(cnyHkd) && cnyHkd > 0) {
@@ -1915,10 +1915,10 @@ async function fetchWelabComparison(
         name: CURRENCY_NAMES[code] || code,
         code,
         unit: "100.00",
-        spotBuy: format(cnyPer100),
-        spotSell: "",
-        cashBuy: format(cnyPer100),
-        cashSell: "",
+        spotBuy: "",
+        spotSell: format(cnyPer100),
+        cashBuy: "",
+        cashSell: format(cnyPer100),
       });
     }
   }
