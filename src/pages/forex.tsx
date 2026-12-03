@@ -1823,7 +1823,7 @@ function BestRatesPanel({ data }: { data: ForexPayload | null }) {
           {formatRate(quote.rate)}
         </span>
         {quote.updatedAt && (
-          <span className="text-[10px] text-muted">
+          <span className="text-xs text-muted">
             {formatBankTime(quote.updatedAt)}
           </span>
         )}
@@ -1831,6 +1831,20 @@ function BestRatesPanel({ data }: { data: ForexPayload | null }) {
     ) : (
       <span className="text-muted">—</span>
     );
+  const cellGroup = (quotes: BestQuote[]) => (
+    <div className="flex flex-col items-center gap-3">
+      {quotes.length ? (
+        quotes.map((quote, index) => (
+          <div key={`${quote.bank.key}-${quote.rate}-${index}`} className="w-full">
+            {index > 0 && <div className="mx-auto mb-3 h-px w-20 bg-line" />}
+            {cell(quote)}
+          </div>
+        ))
+      ) : (
+        <span className="text-muted">—</span>
+      )}
+    </div>
+  );
 
   return (
     <section className="panel mt-3 overflow-hidden">
@@ -1847,20 +1861,18 @@ function BestRatesPanel({ data }: { data: ForexPayload | null }) {
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table className="mx-auto w-full min-w-[980px] border-collapse text-sm">
+            <table className="mx-auto w-full min-w-[760px] table-fixed border-collapse text-sm">
               <thead>
                 <tr className="border-b border-line bg-soft/60 text-xs text-muted">
-                  <th className="px-4 py-3 text-center font-semibold">货币</th>
-                  <th className="px-4 py-3 text-center font-semibold">购汇最优 1</th>
-                  <th className="px-4 py-3 text-center font-semibold">购汇最优 2</th>
-                  <th className="px-4 py-3 text-center font-semibold">结汇最优 1</th>
-                  <th className="px-4 py-3 text-center font-semibold">结汇最优 2</th>
+                  <th className="w-[120px] px-4 py-3 text-center font-semibold">货币</th>
+                  <th className="px-4 py-3 text-center font-semibold">购汇最优两家</th>
+                  <th className="px-4 py-3 text-center font-semibold">结汇最优两家</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.code} className="border-b border-line/70 last:border-0">
-                    <td className="px-4 py-4 text-center">
+                    <td className="px-3 py-4 text-center">
                       <a
                         className="font-mono font-bold text-ink hover:text-accent hover:underline"
                         href={`/forex/${row.code}`}
@@ -1869,10 +1881,8 @@ function BestRatesPanel({ data }: { data: ForexPayload | null }) {
                       </a>
                       <p className="mt-0.5 text-xs text-muted">{row.name}</p>
                     </td>
-                    <td className="px-4 py-4 text-center">{cell(row.sell[0])}</td>
-                    <td className="px-4 py-4 text-center">{cell(row.sell[1])}</td>
-                    <td className="px-4 py-4 text-center">{cell(row.buy[0])}</td>
-                    <td className="px-4 py-4 text-center">{cell(row.buy[1])}</td>
+                    <td className="px-4 py-4 text-center">{cellGroup(row.sell)}</td>
+                    <td className="px-4 py-4 text-center">{cellGroup(row.buy)}</td>
                   </tr>
                 ))}
               </tbody>
