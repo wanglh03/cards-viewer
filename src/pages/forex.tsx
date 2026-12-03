@@ -434,13 +434,33 @@ function localDateKey(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-function isStaleQuote(value: string | undefined, now = new Date()) {
-  if (!value || now.getHours() < 7) return false;
+function quoteDateKey(value: string | undefined) {
+  if (!value) return "";
   const match =
     value.match(/(\d{4})-(\d{2})-(\d{2})/) ||
     value.match(/(\d{4})(\d{2})(\d{2})/);
-  if (!match) return false;
-  return `${match[1]}-${match[2]}-${match[3]}` < localDateKey(now);
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : "";
+}
+
+function isStaleQuote(value: string | undefined, now = new Date()) {
+  if (now.getHours() < 7) return false;
+  const date = quoteDateKey(value);
+  if (!date) return false;
+  return date < localDateKey(now);
+}
+
+function isPriceQuoteBelow(value: string | undefined, now = new Date()) {
+  const date = quoteDateKey(value);
+  if (!date) return false;
+  if (now.getHours() < 7) {
+    const yesterday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - 1,
+    );
+    return date < localDateKey(yesterday);
+  }
+  return date < localDateKey(now);
 }
 
 function bestValue(
@@ -663,8 +683,8 @@ export function ForexPage({ path = "/forex" }: { path?: string }) {
           item.value !== null,
       )
       .sort((a, b) => {
-        const staleA = isStaleQuote(a.row.bankData?.updatedAt, now);
-        const staleB = isStaleQuote(b.row.bankData?.updatedAt, now);
+        const staleA = isPriceQuoteBelow(a.row.bankData?.updatedAt, now);
+        const staleB = isPriceQuoteBelow(b.row.bankData?.updatedAt, now);
         if (staleA !== staleB) return staleA ? 1 : -1;
         const priceDiff = column.higherIsBetter
           ? b.value - a.value
