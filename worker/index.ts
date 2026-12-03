@@ -1904,9 +1904,9 @@ async function fetchWelabComparison(
     pairs.push({
       base: "HKD",
       quote: code,
-      // The reverse direction is the reciprocal bank-sell quote.
-      buy: "",
-      sell: format(1 / rate),
+      // When HKD becomes the base, the bank is buying HKD.
+      buy: format(1 / rate),
+      sell: "",
       updatedAt,
     });
     if (Number.isFinite(cnyHkd) && cnyHkd > 0) {
