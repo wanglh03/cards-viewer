@@ -1253,5 +1253,657 @@
         }
       ]
     }
+  ],
+  "currencies": [
+    {
+      "code": "AED",
+      "name_zh": "阿联酋迪拉姆",
+      "name": "United Arab Emirates Dirham"
+    },
+    {
+      "code": "AFN",
+      "name_zh": "阿富汗尼",
+      "name": "Afghan Afghani"
+    },
+    {
+      "code": "ALL",
+      "name_zh": "阿尔巴尼亚列克",
+      "name": "Albanian Lek"
+    },
+    {
+      "code": "AMD",
+      "name_zh": "亚美尼亚德拉姆",
+      "name": "Armenian Dram"
+    },
+    {
+      "code": "AOA",
+      "name_zh": "安哥拉宽扎",
+      "name": "Angolan Kwanza"
+    },
+    {
+      "code": "ARS",
+      "name_zh": "阿根廷比索",
+      "name": "Argentine Peso"
+    },
+    {
+      "code": "AUD",
+      "name_zh": "澳大利亚元",
+      "name": "Australian Dollar"
+    },
+    {
+      "code": "AZN",
+      "name_zh": "阿塞拜疆马纳特",
+      "name": "Azerbaijani Manat"
+    },
+    {
+      "code": "BAM",
+      "name_zh": "波斯尼亚可兑换马克",
+      "name": "Bosnia-Herzegovina Convertible Mark"
+    },
+    {
+      "code": "BDT",
+      "name_zh": "孟加拉塔卡",
+      "name": "Bangladeshi Taka"
+    },
+    {
+      "code": "BGN",
+      "name_zh": "保加利亚列弗",
+      "name": "Bulgarian Lev"
+    },
+    {
+      "code": "BHD",
+      "name_zh": "巴林第纳尔",
+      "name": "Bahraini Dinar"
+    },
+    {
+      "code": "BIF",
+      "name_zh": "布隆迪法郎",
+      "name": "Burundian Franc"
+    },
+    {
+      "code": "BND",
+      "name_zh": "文莱元",
+      "name": "Brunei Dollar"
+    },
+    {
+      "code": "BOB",
+      "name_zh": "玻利维亚诺",
+      "name": "Bolivian Boliviano"
+    },
+    {
+      "code": "BRL",
+      "name_zh": "巴西雷亚尔",
+      "name": "Brazilian Real"
+    },
+    {
+      "code": "BTN",
+      "name_zh": "不丹努尔特鲁姆",
+      "name": "Bhutanese Ngultrum"
+    },
+    {
+      "code": "BWP",
+      "name_zh": "博茨瓦纳普拉",
+      "name": "Botswanan Pula"
+    },
+    {
+      "code": "BYN",
+      "name_zh": "白俄罗斯卢布",
+      "name": "Belarusian Ruble"
+    },
+    {
+      "code": "BZD",
+      "name_zh": "伯利兹元",
+      "name": "Belize Dollar"
+    },
+    {
+      "code": "CAD",
+      "name_zh": "加拿大元",
+      "name": "Canadian Dollar"
+    },
+    {
+      "code": "CDF",
+      "name_zh": "刚果法郎",
+      "name": "Congolese Franc"
+    },
+    {
+      "code": "CHF",
+      "name_zh": "瑞士法郎",
+      "name": "Swiss Franc"
+    },
+    {
+      "code": "CLP",
+      "name_zh": "智利比索",
+      "name": "Chilean Peso"
+    },
+    {
+      "code": "CNY",
+      "name_zh": "人民币",
+      "name": "Chinese Yuan"
+    },
+    {
+      "code": "COP",
+      "name_zh": "哥伦比亚比索",
+      "name": "Colombian Peso"
+    },
+    {
+      "code": "CRC",
+      "name_zh": "哥斯达黎加科朗",
+      "name": "Costa Rican Colón"
+    },
+    {
+      "code": "CUP",
+      "name_zh": "古巴比索",
+      "name": "Cuban Peso"
+    },
+    {
+      "code": "CZK",
+      "name_zh": "捷克克朗",
+      "name": "Czech Koruna"
+    },
+    {
+      "code": "DJF",
+      "name_zh": "吉布提法郎",
+      "name": "Djiboutian Franc"
+    },
+    {
+      "code": "DKK",
+      "name_zh": "丹麦克朗",
+      "name": "Danish Krone"
+    },
+    {
+      "code": "DOP",
+      "name_zh": "多米尼加比索",
+      "name": "Dominican Peso"
+    },
+    {
+      "code": "DZD",
+      "name_zh": "阿尔及利亚第纳尔",
+      "name": "Algerian Dinar"
+    },
+    {
+      "code": "EGP",
+      "name_zh": "埃及镑",
+      "name": "Egyptian Pound"
+    },
+    {
+      "code": "ERN",
+      "name_zh": "厄立特里亚纳克法",
+      "name": "Eritrean Nakfa"
+    },
+    {
+      "code": "ETB",
+      "name_zh": "埃塞俄比亚比尔",
+      "name": "Ethiopian Birr"
+    },
+    {
+      "code": "EUR",
+      "name_zh": "欧元",
+      "name": "Euro"
+    },
+    {
+      "code": "FJD",
+      "name_zh": "斐济元",
+      "name": "Fijian Dollar"
+    },
+    {
+      "code": "GBP",
+      "name_zh": "英镑",
+      "name": "British Pound"
+    },
+    {
+      "code": "GEL",
+      "name_zh": "格鲁吉亚拉里",
+      "name": "Georgian Lari"
+    },
+    {
+      "code": "GHS",
+      "name_zh": "加纳塞地",
+      "name": "Ghanaian Cedi"
+    },
+    {
+      "code": "GMD",
+      "name_zh": "冈比亚达拉西",
+      "name": "Gambian Dalasi"
+    },
+    {
+      "code": "GNF",
+      "name_zh": "几内亚法郎",
+      "name": "Guinean Franc"
+    },
+    {
+      "code": "GTQ",
+      "name_zh": "危地马拉格查尔",
+      "name": "Guatemalan Quetzal"
+    },
+    {
+      "code": "GYD",
+      "name_zh": "圭亚那元",
+      "name": "Guyanaese Dollar"
+    },
+    {
+      "code": "HKD",
+      "name_zh": "港元",
+      "name": "Hong Kong Dollar"
+    },
+    {
+      "code": "HNL",
+      "name_zh": "洪都拉斯伦皮拉",
+      "name": "Honduran Lempira"
+    },
+    {
+      "code": "HUF",
+      "name_zh": "匈牙利福林",
+      "name": "Hungarian Forint"
+    },
+    {
+      "code": "IDR",
+      "name_zh": "印度尼西亚盾",
+      "name": "Indonesian Rupiah"
+    },
+    {
+      "code": "ILS",
+      "name_zh": "以色列新谢克尔",
+      "name": "Israeli New Shekel"
+    },
+    {
+      "code": "INR",
+      "name_zh": "印度卢比",
+      "name": "Indian Rupee"
+    },
+    {
+      "code": "IQD",
+      "name_zh": "伊拉克第纳尔",
+      "name": "Iraqi Dinar"
+    },
+    {
+      "code": "IRR",
+      "name_zh": "伊朗里亚尔",
+      "name": "Iranian Rial"
+    },
+    {
+      "code": "ISK",
+      "name_zh": "冰岛克朗",
+      "name": "Icelandic Króna"
+    },
+    {
+      "code": "JMD",
+      "name_zh": "牙买加元",
+      "name": "Jamaican Dollar"
+    },
+    {
+      "code": "JOD",
+      "name_zh": "约旦第纳尔",
+      "name": "Jordanian Dinar"
+    },
+    {
+      "code": "JPY",
+      "name_zh": "日元",
+      "name": "Japanese Yen"
+    },
+    {
+      "code": "KES",
+      "name_zh": "肯尼亚先令",
+      "name": "Kenyan Shilling"
+    },
+    {
+      "code": "KGS",
+      "name_zh": "吉尔吉斯斯坦索姆",
+      "name": "Kyrgystani Som"
+    },
+    {
+      "code": "KHR",
+      "name_zh": "柬埔寨瑞尔",
+      "name": "Cambodian Riel"
+    },
+    {
+      "code": "KPW",
+      "name_zh": "朝鲜圆",
+      "name": "North Korean Won"
+    },
+    {
+      "code": "KRW",
+      "name_zh": "韩元",
+      "name": "South Korean Won"
+    },
+    {
+      "code": "KWD",
+      "name_zh": "科威特第纳尔",
+      "name": "Kuwaiti Dinar"
+    },
+    {
+      "code": "KZT",
+      "name_zh": "哈萨克斯坦坚戈",
+      "name": "Kazakhstani Tenge"
+    },
+    {
+      "code": "LAK",
+      "name_zh": "老挝基普",
+      "name": "Laotian Kip"
+    },
+    {
+      "code": "LBP",
+      "name_zh": "黎巴嫩镑",
+      "name": "Lebanese Pound"
+    },
+    {
+      "code": "LKR",
+      "name_zh": "斯里兰卡卢比",
+      "name": "Sri Lankan Rupee"
+    },
+    {
+      "code": "LRD",
+      "name_zh": "利比里亚元",
+      "name": "Liberian Dollar"
+    },
+    {
+      "code": "LSL",
+      "name_zh": "莱索托洛蒂",
+      "name": "Lesotho Loti"
+    },
+    {
+      "code": "LYD",
+      "name_zh": "利比亚第纳尔",
+      "name": "Libyan Dinar"
+    },
+    {
+      "code": "MAD",
+      "name_zh": "摩洛哥迪拉姆",
+      "name": "Moroccan Dirham"
+    },
+    {
+      "code": "MDL",
+      "name_zh": "摩尔多瓦列伊",
+      "name": "Moldovan Leu"
+    },
+    {
+      "code": "MKD",
+      "name_zh": "北马其顿第纳尔",
+      "name": "Macedonian Denar"
+    },
+    {
+      "code": "MMK",
+      "name_zh": "缅甸元",
+      "name": "Myanmar Kyat"
+    },
+    {
+      "code": "MNT",
+      "name_zh": "蒙古图格里克",
+      "name": "Mongolian Tugrik"
+    },
+    {
+      "code": "MOP",
+      "name_zh": "澳门元",
+      "name": "Macanese Pataca"
+    },
+    {
+      "code": "MRU",
+      "name_zh": "毛里塔尼亚乌吉亚",
+      "name": "Mauritanian Ouguiya"
+    },
+    {
+      "code": "MVR",
+      "name_zh": "马尔代夫拉菲亚",
+      "name": "Maldivian Rufiyaa"
+    },
+    {
+      "code": "MXN",
+      "name_zh": "墨西哥比索",
+      "name": "Mexican Peso"
+    },
+    {
+      "code": "MYR",
+      "name_zh": "马来西亚林吉特",
+      "name": "Malaysian Ringgit"
+    },
+    {
+      "code": "MZN",
+      "name_zh": "莫桑比克梅蒂卡尔",
+      "name": "Mozambican Metical"
+    },
+    {
+      "code": "NAD",
+      "name_zh": "纳米比亚元",
+      "name": "Namibian Dollar"
+    },
+    {
+      "code": "NGN",
+      "name_zh": "尼日利亚奈拉",
+      "name": "Nigerian Naira"
+    },
+    {
+      "code": "NIO",
+      "name_zh": "尼加拉瓜科多巴",
+      "name": "Nicaraguan Córdoba"
+    },
+    {
+      "code": "NOK",
+      "name_zh": "挪威克朗",
+      "name": "Norwegian Krone"
+    },
+    {
+      "code": "NPR",
+      "name_zh": "尼泊尔卢比",
+      "name": "Nepalese Rupee"
+    },
+    {
+      "code": "NZD",
+      "name_zh": "新西兰元",
+      "name": "New Zealand Dollar"
+    },
+    {
+      "code": "OMR",
+      "name_zh": "阿曼里亚尔",
+      "name": "Omani Rial"
+    },
+    {
+      "code": "PAB",
+      "name_zh": "巴拿马巴波亚",
+      "name": "Panamanian Balboa"
+    },
+    {
+      "code": "PEN",
+      "name_zh": "秘鲁索尔",
+      "name": "Peruvian Sol"
+    },
+    {
+      "code": "PGK",
+      "name_zh": "巴布亚新几内亚基那",
+      "name": "Papua New Guinean Kina"
+    },
+    {
+      "code": "PHP",
+      "name_zh": "菲律宾比索",
+      "name": "Philippine Peso"
+    },
+    {
+      "code": "PKR",
+      "name_zh": "巴基斯坦卢比",
+      "name": "Pakistani Rupee"
+    },
+    {
+      "code": "PLN",
+      "name_zh": "波兰兹罗提",
+      "name": "Polish Zloty"
+    },
+    {
+      "code": "PYG",
+      "name_zh": "巴拉圭瓜拉尼",
+      "name": "Paraguayan Guarani"
+    },
+    {
+      "code": "QAR",
+      "name_zh": "卡塔尔里亚尔",
+      "name": "Qatari Riyal"
+    },
+    {
+      "code": "RON",
+      "name_zh": "罗马尼亚列伊",
+      "name": "Romanian Leu"
+    },
+    {
+      "code": "RSD",
+      "name_zh": "塞尔维亚第纳尔",
+      "name": "Serbian Dinar"
+    },
+    {
+      "code": "RUB",
+      "name_zh": "俄罗斯卢布",
+      "name": "Russian Ruble"
+    },
+    {
+      "code": "RWF",
+      "name_zh": "卢旺达法郎",
+      "name": "Rwandan Franc"
+    },
+    {
+      "code": "SAR",
+      "name_zh": "沙特里亚尔",
+      "name": "Saudi Riyal"
+    },
+    {
+      "code": "SDG",
+      "name_zh": "苏丹镑",
+      "name": "Sudanese Pound"
+    },
+    {
+      "code": "SEK",
+      "name_zh": "瑞典克朗",
+      "name": "Swedish Krona"
+    },
+    {
+      "code": "SGD",
+      "name_zh": "新加坡元",
+      "name": "Singapore Dollar"
+    },
+    {
+      "code": "SLE",
+      "name_zh": "塞拉利昂利昂",
+      "name": "Sierra Leonean Leone"
+    },
+    {
+      "code": "SOS",
+      "name_zh": "索马里先令",
+      "name": "Somali Shilling"
+    },
+    {
+      "code": "SRD",
+      "name_zh": "苏里南元",
+      "name": "Surinamese Dollar"
+    },
+    {
+      "code": "SSP",
+      "name_zh": "南苏丹镑",
+      "name": "South Sudanese Pound"
+    },
+    {
+      "code": "SYP",
+      "name_zh": "叙利亚镑",
+      "name": "Syrian Pound"
+    },
+    {
+      "code": "SZL",
+      "name_zh": "斯威士兰里兰吉尼",
+      "name": "Swazi Lilangeni"
+    },
+    {
+      "code": "THB",
+      "name_zh": "泰铢",
+      "name": "Thai Baht"
+    },
+    {
+      "code": "TJS",
+      "name_zh": "塔吉克斯坦索莫尼",
+      "name": "Tajikistani Somoni"
+    },
+    {
+      "code": "TMT",
+      "name_zh": "土库曼斯坦马纳特",
+      "name": "Turkmenistani Manat"
+    },
+    {
+      "code": "TND",
+      "name_zh": "突尼斯第纳尔",
+      "name": "Tunisian Dinar"
+    },
+    {
+      "code": "TRY",
+      "name_zh": "土耳其里拉",
+      "name": "Turkish Lira"
+    },
+    {
+      "code": "TWD",
+      "name_zh": "新台币",
+      "name": "New Taiwan Dollar"
+    },
+    {
+      "code": "TZS",
+      "name_zh": "坦桑尼亚先令",
+      "name": "Tanzanian Shilling"
+    },
+    {
+      "code": "UAH",
+      "name_zh": "乌克兰格里夫纳",
+      "name": "Ukrainian Hryvnia"
+    },
+    {
+      "code": "UGX",
+      "name_zh": "乌干达先令",
+      "name": "Ugandan Shilling"
+    },
+    {
+      "code": "USD",
+      "name_zh": "美元",
+      "name": "US Dollar"
+    },
+    {
+      "code": "UYU",
+      "name_zh": "乌拉圭比索",
+      "name": "Uruguayan Peso"
+    },
+    {
+      "code": "UZS",
+      "name_zh": "乌兹别克斯坦苏姆",
+      "name": "Uzbekistani Som"
+    },
+    {
+      "code": "VES",
+      "name_zh": "委内瑞拉玻利瓦尔",
+      "name": "Venezuelan Bolívar"
+    },
+    {
+      "code": "VND",
+      "name_zh": "越南盾",
+      "name": "Vietnamese Dong"
+    },
+    {
+      "code": "XAF",
+      "name_zh": "中非法郎",
+      "name": "Central African CFA Franc"
+    },
+    {
+      "code": "XOF",
+      "name_zh": "西非法郎",
+      "name": "West African CFA Franc"
+    },
+    {
+      "code": "YER",
+      "name_zh": "也门里亚尔",
+      "name": "Yemeni Rial"
+    },
+    {
+      "code": "ZAR",
+      "name_zh": "南非兰特",
+      "name": "South African Rand"
+    },
+    {
+      "code": "ZMW",
+      "name_zh": "赞比亚克瓦查",
+      "name": "Zambian Kwacha"
+    },
+    {
+      "code": "ZWG",
+      "name_zh": "津巴布韦金",
+      "name": "Zimbabwean Gold"
+    }
   ]
 }
