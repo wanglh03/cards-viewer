@@ -48,7 +48,6 @@ type BankKey =
   | "cmbc"
   | "citic"
   | "czcb"
-  | "klb"
   | "dongguan"
   | "pab"
   | "cgb"
@@ -58,7 +57,6 @@ type BankKey =
   | "nanjing"
   | "guangzhou"
   | "hsbc"
-  | "hangseng"
   | "shunde"
   | "beijing"
   | "bjrcb"
@@ -218,13 +216,6 @@ const BANKS: {
     url: "https://www.czcb.com.cn/czcb/khfw/whpj/index.html",
   },
   {
-    key: "klb",
-    label: "昆仑银行",
-    tag: "city",
-    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/昆仑银行.png",
-    url: "https://www.klb.cn/kunlbank/490032/index.html",
-  },
-  {
     key: "dongguan",
     label: "东莞银行",
     tag: "city",
@@ -272,13 +263,6 @@ const BANKS: {
     tag: "foreign",
     logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/HSBC.svg",
     url: "https://www.kylc.com/bank/rmbfx/b-hsbc.html",
-  },
-  {
-    key: "hangseng",
-    label: "恒生银行",
-    tag: "foreign",
-    logoUrl: "https://cards-cdn.gtbro.vip/issuers/logo/恒生銀行.svg",
-    url: "https://www.hangseng.com/zh-cn/personal/banking/rates/foreign-exchange-rates/",
   },
   {
     key: "shunde",

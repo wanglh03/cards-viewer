@@ -514,10 +514,6 @@ const SHENGJING_FOREX_PAGE =
   "https://www.shengjingbank.com.cn/exchangeRate.html";
 const BOHAI_FOREX_PAGE =
   "https://www.cbhb.com.cn/cbhbank/apply/whpj/whpj.shtml";
-const KUNLUN_FOREX_API =
-  "https://www.klb.cn/eportal/ui?moduleId=f890654976aa4948842a46bbbfc82758&struts.portlet.mode=view&struts.portlet.action=/portlet/whpjj!getWHPJList.action";
-const KUNLUN_FOREX_PAGE =
-  "https://www.klb.cn/kunlbank/490032/index.html";
 const CZCB_FOREX_API =
   "https://www.czcb.com.cn/eportal/ui?moduleId=a01f56dab7da4b97ae2509c155c7e6b4&pageId=851f19b310a145ceaf4f82318aff6eb2&portal.url=/portlet/whpj!queryData.portlet";
 const CZCB_CROSS_API =
@@ -545,7 +541,6 @@ const KYLC_FOREX_BANKS: Record<
   cmbc: { code: "cmbc", label: "中国民生银行" },
   czb: { code: "czb", label: "浙商银行" },
   hfbank: { code: "hfbank", label: "恒丰银行" },
-  klb: { code: "klb", label: "昆仑银行" },
   pab: { code: "pab", label: "平安银行" },
   cgb: { code: "cgb", label: "广发银行" },
   dongguancb: { code: "dongguancb", label: "东莞银行" },
@@ -743,7 +738,6 @@ type BankKey =
   | "cmbc"
   | "citic"
   | "czcb"
-  | "klb"
   | "dongguan"
   | "pab"
   | "cgb"
@@ -753,7 +747,6 @@ type BankKey =
   | "nanjing"
   | "guangzhou"
   | "hsbc"
-  | "hangseng"
   | "shunde"
   | "beijing"
   | "bjrcb"
@@ -1498,52 +1491,6 @@ async function fetchBohaiForex(): Promise<ForexBank> {
   }
   if (!rates.length) throw new Error("渤海银行暂未返回牌价数据");
   return { source: "渤海银行外汇牌价", updatedAt: "", rates };
-}
-
-async function fetchKunlunForex(): Promise<ForexBank> {
-  const response = await fetchWithTimeout(KUNLUN_FOREX_PAGE, {
-    headers: {
-      accept: "text/html,application/xhtml+xml",
-      "accept-language": "zh-CN,zh;q=0.9",
-      referer: "https://www.klb.cn/kunlbank/490032/index.html",
-      "user-agent": BROWSER_USER_AGENT,
-    },
-  });
-  if (!response.ok) throw new Error(`昆仑银行牌价请求失败（${response.status}）`);
-  const html = await response.text();
-  const rows = [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)];
-  const rates: ForexRate[] = [];
-  let published = "";
-  for (const row of rows) {
-    const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(
-      (cell) => htmlText(cell[1]),
-    );
-    if (cells.length < 9) continue;
-    const base = cells[2].replace(/\s+/g, "");
-    if (base !== "人民币") continue;
-    const currencyName = cells[0].replace(/\s+/g, "");
-    const code = BOC_CURRENCY_CODES[currencyName] || "";
-    if (!code) continue;
-    const unit = Number.parseFloat(cells[1] || "1");
-    const spotBuy = normalizeRate(cells[6], unit);
-    const spotSell = normalizeRate(cells[4], unit);
-    const cashBuy = normalizeRate(cells[7], unit);
-    const cashSell = normalizeRate(cells[5], unit);
-    if (!spotBuy && !spotSell) continue;
-    if (!published && cells[8]) published = cells[8];
-    rates.push({
-      name: CURRENCY_NAMES[code] || currencyName,
-      code,
-      unit: "100.00",
-      spotBuy,
-      spotSell,
-      cashBuy,
-      cashSell,
-    });
-  }
-  if (!rates.length) throw new Error("昆仑银行暂未返回牌价数据");
-  const date = html.match(/发布日期[：:]\s*([0-9-]+)/)?.[1] || "";
-  return { source: "昆仑银行外汇牌价", updatedAt: `${date} ${published}`.trim(), rates };
 }
 
 async function fetchShengjingForex(): Promise<ForexBank> {
