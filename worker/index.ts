@@ -1814,7 +1814,7 @@ async function fetchWelabForex(): Promise<ForexBank> {
       "user-agent": BROWSER_USER_AGENT,
     },
   });
-  if (!response.ok) throw new Error(`汇立银行汇率请求失败（${response.status}）`);
+  if (!response.ok) throw new Error(`匯立銀行匯率请求失败（${response.status}）`);
   const payload = (await response.json()) as {
     metadata?: {
       banks?: Record<string, { rateLastUpdatedAt?: number }>;
@@ -1876,10 +1876,10 @@ async function fetchWelabForex(): Promise<ForexBank> {
     }
   }
   if (!pairs.length && !rates.length) {
-    throw new Error("汇立银行暂未返回汇率数据");
+    throw new Error("匯立銀行暂未返回汇率数据");
   }
   return {
-    source: "汇立银行汇率",
+    source: "匯立銀行匯率",
     updatedAt,
     rates,
     pairs,
@@ -1999,7 +1999,7 @@ async function handleForexApi(
       ["dongguan", "东莞银行", () => fetchKylcForex("dongguancb")],
       ["ningbo", "宁波银行", () => fetchKylcForex("nbcb")],
       ["hsbc", "汇丰银行（中国）", () => fetchKylcForex("hsbc")],
-      ["welab", "汇立银行", fetchWelabForex],
+      ["welab", "匯立銀行", fetchWelabForex],
       ["guangzhou", "广州银行", () => fetchKylcForex("gzcb")],
       ["shunde", "顺德农村商业银行", () => fetchKylcForex("sdebank")],
       ["beijing", "北京银行", () => fetchKylcForex("bob")],
