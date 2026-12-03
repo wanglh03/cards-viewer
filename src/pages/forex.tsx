@@ -1731,6 +1731,7 @@ function buildBestRows(data: ForexPayload | null): BestRow[] {
   for (const bank of ORDERED_BANKS) {
     const bankData = data?.banks[bank.key];
     if (!bankData) continue;
+    if (isPriceQuoteBelow(bankData.updatedAt)) continue;
     for (const rawRate of bankData.rates) {
       if (rawRate.code === "CNY") continue;
       const rate = bank.key === "cib" ? discountedCibRate(rawRate) : rawRate;
