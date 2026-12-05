@@ -51,7 +51,7 @@ export function GalleryPage() {
 
   useFilterUrlSync(filters, {
     page: page > 1 ? page : undefined,
-    pageSize: pageSize !== 12 ? pageSize : undefined,
+    pageSize,
   });
 
   useEffect(() => {

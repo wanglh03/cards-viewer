@@ -38,6 +38,26 @@ function readViewState() {
   };
 }
 
+function readVisibleCounts() {
+  const raw = new URLSearchParams(location.search).get("visible");
+  const requested = (raw || "").split(",").map((value) => Number(value));
+  return Object.fromEntries(
+    PERSONAL_CARD_TYPES.map((definition, index) => {
+      const value = requested[index];
+      return [
+        definition.id,
+        Number.isFinite(value) && value >= 0 ? value : INITIAL_VISIBLE,
+      ];
+    }),
+  ) as Record<string, number>;
+}
+
+function encodeVisibleCounts(counts: Record<string, number>) {
+  return PERSONAL_CARD_TYPES.map(
+    (definition) => counts[definition.id] ?? INITIAL_VISIBLE,
+  ).join(",");
+}
+
 export function MyPage() {
   const { cards, loading } = useCards("my");
   const [viewState, setViewState] = useState(readViewState);
@@ -46,7 +66,8 @@ export function MyPage() {
     readFiltersFromUrl({ type: "all" }),
   );
   const [active, setActive] = useState<Card | null>(null);
-  const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
+  const [visibleCounts, setVisibleCounts] =
+    useState<Record<string, number>>(readVisibleCounts);
 
   const filteredCards = useMemo(
     () =>
@@ -75,6 +96,7 @@ export function MyPage() {
   useFilterUrlSync(filters, {
     cardView: cardView !== "all" ? cardView : undefined,
     sort: sort !== "tier" ? sort : undefined,
+    visible: encodeVisibleCounts(visibleCounts),
   });
 
   return (
