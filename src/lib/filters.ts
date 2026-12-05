@@ -239,7 +239,7 @@ export function useFilterUrlSync(
     const params = buildFilterSearch(filters);
     Object.entries(JSON.parse(extrasKey) as ExtraFilterParams).forEach(
       ([key, value]) => {
-        if (value === undefined || value === "" || value === "all") return;
+        if (value === undefined || value === "") return;
         params.set(key, String(value));
       },
     );
