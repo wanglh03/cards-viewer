@@ -193,13 +193,15 @@ export function CollectionPage() {
                           <span aria-hidden="true" className="text-muted">
                             （
                           </span>
-                          {issuer.children.map((child) => (
-                            <CollectionIssuerLabel
-                              key={child.issuerKey}
-                              issuer={child}
-                              hideLogo={child.logoUrl === issuer.logoUrl}
-                            />
-                          ))}
+                          <span className="inline-flex flex-wrap items-center gap-2.5">
+                            {issuer.children.map((child) => (
+                              <CollectionIssuerLabel
+                                key={child.issuerKey}
+                                issuer={child}
+                                hideLogo={child.logoUrl === issuer.logoUrl}
+                              />
+                            ))}
+                          </span>
                           <span aria-hidden="true" className="text-muted">
                             ）
                           </span>
@@ -408,8 +410,8 @@ function prepareExportIssuerItem(
       if (index)
         tokens.push({
           type: "text",
-          text: " ",
-          width: context.measureText(" ").width,
+          text: "   ",
+          width: context.measureText("   ").width,
         });
       tokens.push(
         createExportIssuerToken(
