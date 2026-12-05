@@ -199,7 +199,11 @@ type PageBank = {
 };
 type PageCards = {
   issuers: PageBank[];
-  cards: (Partial<Card> & { issuer: number })[];
+  cards: (Omit<Partial<Card>, "altImageUrl"> & {
+    issuer: number;
+    altImage?: string | string[];
+    altImageUrl?: string | string[];
+  })[];
 };
 
 const jsonRequests = new Map<string, Promise<unknown>>();
@@ -228,12 +232,30 @@ function pageImage(bank: PageBank, value: string | undefined) {
     : "";
 }
 
+function pageImages(
+  bank: PageBank,
+  value: string | string[] | undefined,
+) {
+  return (Array.isArray(value) ? value : value ? [value] : [])
+    .filter((item): item is string => typeof item === "string" && Boolean(item))
+    .map((item) => pageImage(bank, item));
+}
+
 export async function loadCards(page: CardPage = "gallery"): Promise<Card[]> {
   const payload = await fetchJson<PageCards>(`/json/${page}.json`);
   if (!payload) return [];
   return payload.cards.map((raw, index) => {
     const bank = payload.issuers[raw.issuer];
-    const { issuer: _issuerIndex, ...card } = raw;
+    const {
+      issuer: _issuerIndex,
+      altImage: rawAltImage,
+      altImageUrl: rawAltImageUrl,
+      ...card
+    } = raw;
+    const altImageUrls = pageImages(
+      bank,
+      rawAltImageUrl ?? rawAltImage ?? card.altImageUrls,
+    );
     return {
       name: "",
       organization: "",
@@ -244,6 +266,8 @@ export async function loadCards(page: CardPage = "gallery"): Promise<Card[]> {
       currency: [],
       status: page === "credit" ? "active" : "",
       ...card,
+      altImageUrl: altImageUrls[0] || "",
+      altImageUrls,
       id: `${bank.key}-${index}`,
       issuer: bank.name || bank.key,
       bankKey: bank.key,
@@ -260,7 +284,6 @@ export async function loadCards(page: CardPage = "gallery"): Promise<Card[]> {
       bankParentRegion: bank.parentRegion || "",
       bankParentProvince: bank.parentProvince || "",
       image: pageImage(bank, card.image),
-      altImageUrl: pageImage(bank, card.altImageUrl),
       backImageUrl: pageImage(bank, card.backImageUrl),
       organizationIconUrl: organizationLogo(card.organization || ""),
     };

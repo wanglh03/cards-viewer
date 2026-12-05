@@ -19,6 +19,7 @@ export type Card = {
   province: string;
   image: string;
   altImageUrl?: string;
+  altImageUrls?: string[];
   backImageUrl?: string;
   organization: string;
   tier: string;

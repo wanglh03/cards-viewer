@@ -11,9 +11,18 @@ export type CardImage = {
 };
 
 export function cardImages(card: Card): CardImage[] {
+  const alternateImages =
+    card.altImageUrls?.length
+      ? card.altImageUrls
+      : card.altImageUrl
+        ? [card.altImageUrl]
+        : [];
   const images: CardImage[] = [
     card.image ? { src: card.image, label: "正面卡面" } : null,
-    card.altImageUrl ? { src: card.altImageUrl, label: "横版卡面" } : null,
+    ...alternateImages.map((src, index) => ({
+      src,
+      label: index ? `横版卡面 ${index + 1}` : "横版卡面",
+    })),
     card.backImageUrl ? { src: card.backImageUrl, label: "背面卡面" } : null,
   ].filter((image): image is CardImage => Boolean(image));
 
