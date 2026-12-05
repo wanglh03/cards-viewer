@@ -165,7 +165,11 @@ export function buildFilterSearch(filters: CardFilterValues) {
   if (region.kind === "issuer" && region.region && region.issuer)
     params.set(
       "region",
-      `${region.region}:${region.province ? `${region.province}:` : ""}${region.issuer}`,
+      `${region.region}:${
+        region.region === "CN" && region.province
+          ? `${region.province}:`
+          : ""
+      }${region.issuer}`,
     );
   if (filters.type !== "all") params.set("type", filters.type);
   if (filters.status && filters.status !== "all")
