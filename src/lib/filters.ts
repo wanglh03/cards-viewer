@@ -16,6 +16,55 @@ export type RegionSelection = {
   issuer?: string;
 };
 
+const CHINA_PROVINCE_SLUGS: Record<string, string> = {
+  安徽: "Anhui",
+  北京: "Beijing",
+  重庆: "Chongqing",
+  福建: "Fujian",
+  甘肃: "Gansu",
+  广东: "Guangdong",
+  广西: "Guangxi",
+  贵州: "Guizhou",
+  海南: "Hainan",
+  河北: "Hebei",
+  黑龙江: "Heilongjiang",
+  河南: "Henan",
+  湖北: "Hubei",
+  湖南: "Hunan",
+  内蒙古: "Inner Mongolia",
+  江苏: "Jiangsu",
+  江西: "Jiangxi",
+  吉林: "Jilin",
+  辽宁: "Liaoning",
+  宁夏: "Ningxia",
+  青海: "Qinghai",
+  陕西: "Shaanxi",
+  山东: "Shandong",
+  上海: "Shanghai",
+  山西: "Shanxi",
+  四川: "Sichuan",
+  天津: "Tianjin",
+  西藏: "Tibet",
+  新疆: "Xinjiang",
+  云南: "Yunnan",
+  浙江: "Zhejiang",
+  香港: "Hong Kong",
+  澳门: "Macao",
+  台湾: "Taiwan",
+};
+
+const CHINA_PROVINCES_BY_SLUG = Object.fromEntries(
+  Object.entries(CHINA_PROVINCE_SLUGS).map(([name, slug]) => [slug, name]),
+);
+
+function provinceSlug(province: string) {
+  return CHINA_PROVINCE_SLUGS[province] || province;
+}
+
+function provinceFromSlug(slug: string) {
+  return CHINA_PROVINCES_BY_SLUG[slug] || "";
+}
+
 export type CardFilterValues = {
   query: string;
   organization: string;
@@ -113,14 +162,15 @@ export function parseRegionSelection(value: string): RegionSelection {
   if (!/^[A-Za-z]{2}$/.test(region)) return { kind: "all" };
   const rest = parts.slice(1);
   if (region === "CN") {
-    if (rest.length === 1) return { kind: "province", region, province: rest[0] };
-    if (rest.length >= 2)
-      return {
-        kind: "issuer",
-        region,
-        province: rest[0],
-        issuer: rest.slice(1).join(":"),
-      };
+    const province = provinceFromSlug(rest[0] || "");
+    if (!province) return { kind: "all" };
+    if (rest.length === 1) return { kind: "province", region, province };
+    return {
+      kind: "issuer",
+      region,
+      province,
+      issuer: rest.slice(1).join(":"),
+    };
   }
   if (rest.length)
     return { kind: "issuer", region, province: "", issuer: rest.join(":") };
@@ -161,13 +211,13 @@ export function buildFilterSearch(filters: CardFilterValues) {
   if (region.kind === "region" && region.region)
     params.set("region", region.region);
   if (region.kind === "province" && region.province)
-    params.set("region", `CN:${region.province}`);
+    params.set("region", `CN:${provinceSlug(region.province)}`);
   if (region.kind === "issuer" && region.region && region.issuer)
     params.set(
       "region",
       `${region.region}:${
         region.region === "CN" && region.province
-          ? `${region.province}:`
+          ? `${provinceSlug(region.province)}:`
           : ""
       }${region.issuer}`,
     );
