@@ -40,7 +40,7 @@ function readViewState() {
 
 function readVisibleCounts() {
   const raw = new URLSearchParams(location.search).get("visible");
-  const requested = (raw || "").split(",").map((value) => Number(value));
+  const requested = raw ? raw.split(",").map((value) => Number(value)) : [];
   return Object.fromEntries(
     PERSONAL_CARD_TYPES.map((definition, index) => {
       const value = requested[index];
