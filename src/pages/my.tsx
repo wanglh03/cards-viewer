@@ -39,7 +39,16 @@ function readViewState() {
 }
 
 function readVisibleCounts() {
-  const raw = new URLSearchParams(location.search).get("visible");
+  const params = new URLSearchParams(location.search);
+  if (params.get("pageSize") === "all") {
+    return Object.fromEntries(
+      PERSONAL_CARD_TYPES.map((definition) => [
+        definition.id,
+        Number.MAX_SAFE_INTEGER,
+      ]),
+    ) as Record<string, number>;
+  }
+  const raw = params.get("visible");
   const requested = raw ? raw.split(",").map((value) => Number(value)) : [];
   return Object.fromEntries(
     PERSONAL_CARD_TYPES.map((definition, index) => {
@@ -93,10 +102,16 @@ export function MyPage() {
     [filteredCards],
   );
 
+  const allCardsVisible = cardGroups.every(
+    (group) =>
+      (visibleCounts[group.id] ?? INITIAL_VISIBLE) >= group.cards.length,
+  );
+
   useFilterUrlSync(filters, {
     cardView: cardView !== "all" ? cardView : undefined,
     sort: sort !== "tier" ? sort : undefined,
-    visible: encodeVisibleCounts(visibleCounts),
+    pageSize: allCardsVisible ? "all" : undefined,
+    visible: allCardsVisible ? undefined : encodeVisibleCounts(visibleCounts),
   });
 
   return (
