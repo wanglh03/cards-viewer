@@ -466,6 +466,7 @@ export function issuerMatches(
   card: Card,
   target: string,
   index = buildIssuerIndex(cards),
+  includeSubIssuers = true,
 ) {
   if (!target || target === "all") return true;
   const resolvedTarget = index.aliases.get(target.toLowerCase()) || target;
@@ -474,6 +475,7 @@ export function issuerMatches(
   while (value && !seen.has(value)) {
     if (value === resolvedTarget) return true;
     seen.add(value);
+    if (!includeSubIssuers) return false;
     value = index.parentMap.get(value) || "";
   }
   return false;

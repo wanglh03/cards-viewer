@@ -621,6 +621,19 @@ export function CardFilterControls({
           />
         )}
       </section>
+      {filters.issuer !== "all" && (
+        <label className="mb-6 inline-flex cursor-pointer items-center gap-2 text-sm text-muted">
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--color-accent)]"
+            checked={filters.includeSubIssuers}
+            onChange={(event) =>
+              update({ includeSubIssuers: event.target.checked })
+            }
+          />
+          展示子发行方的卡
+        </label>
+      )}
     </>
   );
 }
