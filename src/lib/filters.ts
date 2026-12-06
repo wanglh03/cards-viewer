@@ -270,8 +270,14 @@ export function filterOptionLists(
   filters: CardFilterValues,
   issuerIndex = buildIssuerIndex(cards),
 ) {
+  // Keep selected filters visible while the user types a search query.
+  // Options are built without the query so a search that happens to exclude
+  // the selected issuer/region/type cannot reset the control labels.
+  const optionFilters = filters.query
+    ? { ...filters, query: "" }
+    : filters;
   const potential = (dimension: CardFilterDimension) =>
-    getPotentialFilterCards(cards, filters, dimension, issuerIndex);
+    getPotentialFilterCards(cards, optionFilters, dimension, issuerIndex);
   const organizationCards = potential("organization");
   const typeCards = potential("type");
   const statusCards = potential("status");
