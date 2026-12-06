@@ -14,8 +14,8 @@ import {
 import { useCards } from "../lib/hooks";
 import type { Card } from "../lib/types";
 
-const PAGE_SIZES = [12, 20, 60, 100];
-export type GalleryPageSize = number | "all";
+const PAGE_SIZES = [12, 20];
+export type GalleryPageSize = number;
 
 export function GalleryPage() {
   const { cards, loading } = useCards("gallery");
@@ -41,13 +41,12 @@ export function GalleryPage() {
     [cards, filters, issuerIndex],
   );
 
-  const pages =
-    pageSize === "all" ? 1 : Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pages);
-  const visible =
-    pageSize === "all"
-      ? filtered
-      : filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const visible = filtered.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
 
   useFilterUrlSync(filters, {
     page: page > 1 ? page : undefined,
@@ -86,6 +85,17 @@ export function GalleryPage() {
         </span>
       </div>
 
+      <GalleryPagination
+        page={currentPage}
+        pages={pages}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(nextPageSize) => {
+          setPage(1);
+          setPageSize(nextPageSize);
+        }}
+      />
+
       {loading ? (
         <Loading />
       ) : visible.length ? (
@@ -119,10 +129,8 @@ function readGalleryUrlState() {
   return {
     filters: readFiltersFromUrl(),
     page: Math.max(1, Number(params.get("page")) || 1),
-    pageSize: (requestedPageSize === "all"
-      ? "all"
-      : PAGE_SIZES.includes(Number(requestedPageSize))
-        ? Number(requestedPageSize)
-        : 12) as GalleryPageSize,
+    pageSize: (PAGE_SIZES.includes(Number(requestedPageSize))
+      ? Number(requestedPageSize)
+      : 12) as GalleryPageSize,
   };
 }

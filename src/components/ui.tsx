@@ -237,9 +237,9 @@ export function GalleryPagination({
 }: {
   page: number;
   pages: number;
-  pageSize: number | "all";
+  pageSize: number;
   onPageChange: (page: number) => void;
-  onPageSizeChange: (pageSize: number | "all") => void;
+  onPageSizeChange: (pageSize: number) => void;
 }) {
   const [input, setInput] = useState(String(page));
   useEffect(() => setInput(String(page)), [page]);
@@ -324,15 +324,11 @@ export function GalleryPagination({
           aria-label="每页显示数量"
           value={String(pageSize)}
           onChange={(event) => {
-            const value = event.target.value;
-            onPageSizeChange(value === "all" ? "all" : Number(value));
+            onPageSizeChange(Number(event.target.value));
           }}
         >
           <option value="12">12</option>
           <option value="20">20</option>
-          <option value="60">60</option>
-          <option value="100">100</option>
-          <option value="all">全部</option>
         </select>
       </label>
     </nav>
