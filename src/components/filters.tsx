@@ -6,6 +6,7 @@ import {
   bankTagOrder,
   buildIssuerIndex,
   getIssuerOptions,
+  issuerMatches,
   statusLabels,
   typeLabels,
 } from "../lib/data";
@@ -547,6 +548,14 @@ export function CardFilterControls({
   );
   const issuerActive = filters.issuer !== "all" || filters.issuerTag !== "all";
   const regionActive = filters.region.kind !== "all";
+  const hasSubIssuers = useMemo(() => {
+    if (filters.issuer === "all") return false;
+    return cards.some(
+      (card) =>
+        issuerMatches(cards, card, filters.issuer, issuerIndex, true) &&
+        !issuerMatches(cards, card, filters.issuer, issuerIndex, false),
+    );
+  }, [cards, filters.issuer, issuerIndex]);
   const update = (next: Partial<CardFilterValues>) =>
     onChange((current) => ({ ...current, ...next }));
 
@@ -621,7 +630,7 @@ export function CardFilterControls({
           />
         )}
       </section>
-      {filters.issuer !== "all" && (
+      {filters.issuer !== "all" && hasSubIssuers && (
         <label className="mb-6 inline-flex cursor-pointer items-center gap-2 text-sm text-muted">
           <input
             type="checkbox"
