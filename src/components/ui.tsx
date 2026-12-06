@@ -245,7 +245,6 @@ export function GalleryPagination({
   useEffect(() => setInput(String(page)), [page]);
   const go = (nextPage: number) => {
     onPageChange(Math.min(Math.max(nextPage, 1), pages));
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const jump = () => {
     const requested = Number.parseInt(input, 10);
