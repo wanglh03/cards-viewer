@@ -1,4 +1,3 @@
-import shortLinks from "../src/config/short-links.json";
 import {
   DEAL_CARD_TYPES,
   DEAL_ORGANIZATIONS,
@@ -9,7 +8,40 @@ import {
 } from "../src/lib/deals";
 
 const CDN_ORIGIN = "https://cards-cdn.gtbro.vip";
+const SHORT_LINKS_URL = `${CDN_ORIGIN}/config/short-links.json`;
+const SHORT_LINKS_CACHE_MS = 300_000;
+type ShortLinks = Record<string, string>;
+let shortLinksCache: { at: number; links: ShortLinks } | null = null;
 const DEALS_KEY = "deals/v1.json";
+
+async function loadShortLinks(): Promise<ShortLinks> {
+  if (shortLinksCache && Date.now() - shortLinksCache.at < SHORT_LINKS_CACHE_MS) {
+    return shortLinksCache.links;
+  }
+  try {
+    const response = await fetch(SHORT_LINKS_URL, {
+      headers: { accept: "application/json" },
+      cf: { cacheTtl: 300, cacheEverything: true },
+    });
+    if (!response.ok) {
+      throw new Error(`短链配置请求失败（${response.status}）`);
+    }
+    const payload = (await response.json()) as unknown;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new Error("短链配置格式错误");
+    }
+    const links: ShortLinks = {};
+    Object.entries(payload as Record<string, unknown>).forEach(([key, value]) => {
+      if (typeof value === "string" && value) links[key] = value;
+    });
+    if (!Object.keys(links).length) throw new Error("短链配置为空");
+    shortLinksCache = { at: Date.now(), links };
+    return links;
+  } catch (error) {
+    if (shortLinksCache) return shortLinksCache.links;
+    throw error;
+  }
+}
 const DEALS_COOKIE = "cards_deals_editor";
 const DEALS_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 const DEALS_SESSION_MESSAGE = "cards-viewer-deals-editor-v1";
@@ -2190,9 +2222,25 @@ export default {
     }
 
     if (shortLinkMatch) {
-      const target = shortLinks[shortLinkMatch[1] as keyof typeof shortLinks];
+      const key = shortLinkMatch[1];
+      let target = "";
+      try {
+        target = (await loadShortLinks())[key] || "";
+      } catch {
+        target = "";
+      }
       if (target) {
-        return Response.redirect(new URL(target, request.url), 302);
+        try {
+          const destination = new URL(target, request.url);
+          if (
+            destination.protocol === "http:" ||
+            destination.protocol === "https:"
+          ) {
+            return Response.redirect(destination.toString(), 302);
+          }
+        } catch {
+          // Fall through to the home page for malformed targets.
+        }
       }
       return Response.redirect(new URL("/", request.url), 302);
     }
