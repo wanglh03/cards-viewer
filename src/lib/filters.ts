@@ -208,7 +208,7 @@ export function readFiltersFromUrl(
     issuer: issuerQuery.startsWith("bank:") ? issuerQuery.slice(5) : "all",
     issuerTag: issuerQuery.startsWith("tag:") ? issuerQuery.slice(4) : "all",
     region: parseRegionSelection(params.get("region") || "all"),
-    includeSubIssuers: params.get("includeSubIssuers") !== "0",
+    includeSubIssuers: params.get("includeSubIssuers") === "1",
     ...overrides,
   };
 }
@@ -238,7 +238,7 @@ export function buildFilterSearch(filters: CardFilterValues) {
   if (filters.type !== "all") params.set("type", filters.type);
   if (filters.status && filters.status !== "all")
     params.set("status", filters.status);
-  if (!filters.includeSubIssuers) params.set("includeSubIssuers", "0");
+  if (filters.includeSubIssuers) params.set("includeSubIssuers", "1");
   return params;
 }
 
