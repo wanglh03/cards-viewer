@@ -6,6 +6,7 @@ import {
   bankTagOrder,
   buildIssuerIndex,
   getIssuerOptions,
+  getIssuerValue,
   issuerMatches,
   statusLabels,
   typeLabels,
@@ -293,10 +294,14 @@ export function RegionIssuerFilter({
         : cards.filter((card) => card.region === activeRegion),
     [cards, activeRegion, activeProvince],
   );
-  const issuerOptions = useMemo(
-    () => getIssuerOptions(issuerCards),
-    [issuerCards],
-  );
+  const issuerOptions = useMemo(() => {
+    // Do not list a parent issuer in a province where it has no cards of its
+    // own; a local village bank may merely be affiliated with it.
+    const localIssuerValues = new Set(issuerCards.map(getIssuerValue));
+    return getIssuerOptions(issuerCards).filter((option) =>
+      localIssuerValues.has(option.value),
+    );
+  }, [issuerCards]);
   const selectedRegion = regionInfo(value.region || "");
   const selectedIssuer = useMemo(() => {
     if (value.kind !== "issuer") return undefined;
