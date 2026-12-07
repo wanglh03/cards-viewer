@@ -5,6 +5,7 @@ import {
   bankTagLabels,
   bankTagOrder,
   buildIssuerIndex,
+  compareText,
   getIssuerOptions,
   getIssuerValue,
   issuerMatches,
@@ -231,6 +232,15 @@ const regionDefinitions = regions.continents.flatMap(
   (continent) => continent.countries || [],
 );
 
+const PROVINCE_ISSUER_TAG_ORDER = [
+  "state",
+  "stock",
+  "city",
+  "private",
+  "rural",
+  "village",
+];
+
 export function RegionIssuerFilter({
   cards,
   allCards,
@@ -298,10 +308,18 @@ export function RegionIssuerFilter({
     // Do not list a parent issuer in a province where it has no cards of its
     // own; a local village bank may merely be affiliated with it.
     const localIssuerValues = new Set(issuerCards.map(getIssuerValue));
-    return getIssuerOptions(issuerCards).filter((option) =>
+    const options = getIssuerOptions(issuerCards).filter((option) =>
       localIssuerValues.has(option.value),
     );
-  }, [issuerCards]);
+    if (value.kind !== "province" && !value.province) return options;
+    const rank = (tag: string) => {
+      const index = PROVINCE_ISSUER_TAG_ORDER.indexOf(tag);
+      return index < 0 ? PROVINCE_ISSUER_TAG_ORDER.length : index;
+    };
+    return [...options].sort(
+      (a, b) => rank(a.tag) - rank(b.tag) || compareText(a.label, b.label),
+    );
+  }, [issuerCards, value.kind, value.province]);
   const selectedRegion = regionInfo(value.region || "");
   const selectedIssuer = useMemo(() => {
     if (value.kind !== "issuer") return undefined;
