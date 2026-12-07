@@ -74,6 +74,7 @@ export type CardFilterValues = {
   issuerTag: string;
   region: RegionSelection;
   includeSubIssuers: boolean;
+  bankName: string;
 };
 
 function cardSearchText(card: Card) {
@@ -104,6 +105,12 @@ export function cardMatchesFilters(
   issuerIndex = buildIssuerIndex(cards),
 ) {
   const { region } = filters;
+  const bankName = filters.bankName.trim().toLowerCase();
+  const matchesBankName =
+    !bankName ||
+    [card.bankNativeName, card.bankEnglishName, card.bankKey, card.issuer]
+      .filter(Boolean)
+      .some((value) => value.toLowerCase().includes(bankName));
   const matchesRegion =
     region.kind === "all" ||
     (region.kind === "region" && card.region === region.region) ||
@@ -137,6 +144,7 @@ export function cardMatchesFilters(
         issuerIndex,
         filters.includeSubIssuers,
       )) &&
+    matchesBankName &&
     matchesRegion
   );
 }
@@ -209,6 +217,7 @@ export function readFiltersFromUrl(
     issuerTag: issuerQuery.startsWith("tag:") ? issuerQuery.slice(4) : "all",
     region: parseRegionSelection(params.get("region") || "all"),
     includeSubIssuers: params.get("includeSubIssuers") === "1",
+    bankName: params.get("bankName") || "",
     ...overrides,
   };
 }
@@ -239,6 +248,7 @@ export function buildFilterSearch(filters: CardFilterValues) {
   if (filters.status && filters.status !== "all")
     params.set("status", filters.status);
   if (filters.includeSubIssuers) params.set("includeSubIssuers", "1");
+  if (filters.bankName.trim()) params.set("bankName", filters.bankName.trim());
   return params;
 }
 
@@ -273,9 +283,10 @@ export function filterOptionLists(
   // Keep selected filters visible while the user types a search query.
   // Options are built without the query so a search that happens to exclude
   // the selected issuer/region/type cannot reset the control labels.
-  const optionFilters = filters.query
-    ? { ...filters, query: "" }
-    : filters;
+  const optionFilters =
+    filters.query || filters.bankName
+      ? { ...filters, query: "", bankName: "" }
+      : filters;
   const potential = (dimension: CardFilterDimension) =>
     getPotentialFilterCards(cards, optionFilters, dimension, issuerIndex);
   const organizationCards = potential("organization");

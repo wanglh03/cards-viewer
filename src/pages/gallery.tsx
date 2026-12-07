@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { CardModal, CardTile } from "../components/CardTile";
 import { CardFilterControls } from "../components/filters";
 import { PageHeading, Shell } from "../components/Shell";
-import { Empty, GalleryPagination, Loading } from "../components/ui";
+import { Empty, GalleryPagination, Loading, SearchField } from "../components/ui";
 import { buildIssuerIndex, compareCards } from "../lib/data";
 import {
   cardMatchesFilters,
@@ -118,6 +118,15 @@ export function GalleryPage() {
           setPageSize(nextPageSize);
         }}
       />
+      <div className="mt-6 max-w-md">
+        <SearchField
+          value={filters.bankName}
+          onChange={(bankName) =>
+            setFilters((current) => ({ ...current, bankName }))
+          }
+          placeholder="按银行名筛选"
+        />
+      </div>
       <CardModal card={active} onClose={() => setActive(null)} />
     </Shell>
   );
