@@ -241,14 +241,14 @@ export function CardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm sm:items-center sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-sm sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="card-modal-title"
       onClick={onClose}
     >
       <div
-        className="modal-panel max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-t-2xl border border-line bg-surface p-5 shadow-panel sm:rounded-2xl sm:p-6"
+        className="modal-panel max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-panel sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
