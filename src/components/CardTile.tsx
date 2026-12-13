@@ -10,7 +10,7 @@ import {
   tierAccentClass,
 } from "../lib/data";
 import { SmartImage } from "./SmartImage";
-import { CardImageViewer, cardImages } from "./CardImageViewer";
+import { CardImageViewer, cardImages, type CardImage } from "./CardImageViewer";
 
 export function CardTile({
   card,
@@ -370,29 +370,13 @@ export function CardImageGallery({ card }: { card: Card }) {
         }`}
       >
         {images.map((image, index) => (
-          <figure
+          <ModalCardFigure
             key={image.src}
-            className="flex w-full flex-col overflow-hidden rounded-xl bg-soft"
-          >
-            <button
-              type="button"
-              className="flex w-full cursor-zoom-in items-center justify-center p-2"
-              onClick={() => setViewerIndex(index)}
-              aria-label={`查看${image.label}大图`}
-            >
-              <SmartImage
-                src={image.src}
-                alt={`${card.name}${image.label}`}
-                eager={index === 0}
-                className="w-full"
-                imgClassName="h-auto max-h-[min(52vh,420px)] w-full object-contain"
-                spinnerSize={26}
-              />
-            </button>
-            <figcaption className="w-full shrink-0 border-t border-line/60 px-3 py-2 text-xs text-muted">
-              {image.label}
-            </figcaption>
-          </figure>
+            card={card}
+            image={image}
+            index={index}
+            onOpen={() => setViewerIndex(index)}
+          />
         ))}
       </div>
       {viewerIndex !== null && (
@@ -403,6 +387,52 @@ export function CardImageGallery({ card }: { card: Card }) {
         />
       )}
     </>
+  );
+}
+
+function ModalCardFigure({
+  card,
+  image,
+  index,
+  onOpen,
+}: {
+  card: Card;
+  image: CardImage;
+  index: number;
+  onOpen: () => void;
+}) {
+  const [portrait, setPortrait] = useState(false);
+  return (
+    <figure className="flex w-full flex-col overflow-hidden rounded-xl bg-soft">
+      <button
+        type="button"
+        className={`flex w-full cursor-zoom-in items-center justify-center ${
+          portrait ? "aspect-square" : ""
+        }`}
+        onClick={onOpen}
+        aria-label={`查看${image.label}大图`}
+      >
+        <SmartImage
+          src={image.src}
+          alt={`${card.name}${image.label}`}
+          eager={index === 0}
+          className={portrait ? "size-full" : "w-full"}
+          imgClassName={
+            portrait
+              ? "size-full object-contain"
+              : "h-auto max-h-[min(52vh,420px)] w-full object-contain"
+          }
+          spinnerSize={26}
+          onLoad={(event) => {
+            const target = event.currentTarget;
+            setPortrait(target.naturalHeight > target.naturalWidth);
+          }}
+        />
+      </button>
+      <figcaption className="w-full shrink-0 border-t border-line/60 px-3 py-2 text-xs text-muted">
+        {image.label}
+      </figcaption>
+    </figure>
   );
 }
 
