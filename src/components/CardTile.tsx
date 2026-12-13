@@ -405,18 +405,20 @@ function ModalCardFigure({
     <figure className="flex w-full flex-col overflow-hidden rounded-xl bg-soft">
       <button
         type="button"
-        className="flex aspect-[1.586] w-full cursor-zoom-in items-center justify-center"
+        className="relative flex aspect-[1.586] w-full cursor-zoom-in items-center justify-center overflow-hidden"
         onClick={onOpen}
         aria-label={`查看${image.label}大图`}
       >
-        <SmartImage
-          src={image.src}
-          alt={`${card.name}${image.label}`}
-          eager={index === 0}
-          className="size-full"
-          imgClassName="size-full object-contain"
-          spinnerSize={26}
-        />
+        <span className="absolute inset-0">
+          <SmartImage
+            src={image.src}
+            alt={`${card.name}${image.label}`}
+            eager={index === 0}
+            className="size-full"
+            imgClassName="size-full object-contain"
+            spinnerSize={26}
+          />
+        </span>
       </button>
       <figcaption className="w-full shrink-0 border-t border-line/60 px-3 py-2 text-xs text-muted">
         {image.label}
