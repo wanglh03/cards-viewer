@@ -401,14 +401,11 @@ function ModalCardFigure({
   index: number;
   onOpen: () => void;
 }) {
-  const [portrait, setPortrait] = useState(false);
   return (
     <figure className="flex w-full flex-col overflow-hidden rounded-xl bg-soft">
       <button
         type="button"
-        className={`flex w-full cursor-zoom-in items-center justify-center ${
-          portrait ? "aspect-square" : ""
-        }`}
+        className="flex aspect-[1.586] w-full cursor-zoom-in items-center justify-center"
         onClick={onOpen}
         aria-label={`查看${image.label}大图`}
       >
@@ -416,17 +413,9 @@ function ModalCardFigure({
           src={image.src}
           alt={`${card.name}${image.label}`}
           eager={index === 0}
-          className={portrait ? "size-full" : "w-full"}
-          imgClassName={
-            portrait
-              ? "size-full object-contain"
-              : "h-auto max-h-[min(52vh,420px)] w-full object-contain"
-          }
+          className="size-full"
+          imgClassName="size-full object-contain"
           spinnerSize={26}
-          onLoad={(event) => {
-            const target = event.currentTarget;
-            setPortrait(target.naturalHeight > target.naturalWidth);
-          }}
         />
       </button>
       <figcaption className="w-full shrink-0 border-t border-line/60 px-3 py-2 text-xs text-muted">
