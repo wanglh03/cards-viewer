@@ -372,11 +372,11 @@ export function CardImageGallery({ card }: { card: Card }) {
         {images.map((image, index) => (
           <figure
             key={image.src}
-            className="flex h-[min(52vh,420px)] w-full flex-col overflow-hidden rounded-xl bg-soft"
+            className="flex w-full flex-col overflow-hidden rounded-xl bg-soft"
           >
             <button
               type="button"
-              className="flex min-h-0 w-full flex-1 cursor-zoom-in items-center justify-center p-2"
+              className="flex w-full cursor-zoom-in items-center justify-center p-2"
               onClick={() => setViewerIndex(index)}
               aria-label={`查看${image.label}大图`}
             >
@@ -384,8 +384,8 @@ export function CardImageGallery({ card }: { card: Card }) {
                 src={image.src}
                 alt={`${card.name}${image.label}`}
                 eager={index === 0}
-                className="size-full"
-                imgClassName="size-full object-contain"
+                className="w-full"
+                imgClassName="h-auto max-h-[min(52vh,420px)] w-full object-contain"
                 spinnerSize={26}
               />
             </button>
