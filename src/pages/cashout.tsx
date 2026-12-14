@@ -34,15 +34,13 @@ export function CashoutPage() {
     const full = numberValue(fullAmount);
     const discount = numberValue(reduction);
     const rate = numberValue(feeRate);
-    const netFull = full * (1 - rate);
-    const personal = discount * (1 - rate);
+    const income = discount - full * rate;
+    const repay = full * (1 - rate);
+    const investment = full - discount;
     return {
-      personal,
-      other: netFull - discount,
-      repay: netFull,
-      personalRate: full > 0 ? personal / full : null,
-      otherRate: full > 0 ? 1 - rate - discount / full : null,
-      rate,
+      income,
+      repay,
+      yieldRate: investment !== 0 ? income / investment : null,
     };
   }, [feeRate, fullAmount, reduction]);
 
@@ -50,7 +48,7 @@ export function CashoutPage() {
     <Shell title="套现计算">
       <PageHeading
         title="套现计算"
-        description="输入满减金额，按费率计算个人套、找他人套和帮他人套的收益。"
+        description="输入满减金额，按费率计算收益、帮他人套需返还金额和收益率。"
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -122,14 +120,9 @@ export function CashoutPage() {
 
           <dl className="mt-7 grid gap-3">
             <Result
-              label="个人套实际收益"
-              formula="B × (1 - 费率)"
-              value={results.personal}
-            />
-            <Result
-              label="找他人套收益"
-              formula="A × (1 - 费率) - B"
-              value={results.other}
+              label="收益"
+              formula="B - A × 费率"
+              value={results.income}
             />
             <Result
               label="帮他人套需返还"
@@ -137,14 +130,9 @@ export function CashoutPage() {
               value={results.repay}
             />
             <RateResult
-              label="个人套收益率"
-              formula="B × (1 - 费率) ÷ A"
-              value={results.personalRate}
-            />
-            <RateResult
-              label="找他人套收益率"
-              formula="1 - 费率 - B ÷ A"
-              value={results.otherRate}
+              label="收益率"
+              formula="(B - A × 费率) ÷ (A - B)"
+              value={results.yieldRate}
             />
           </dl>
         </section>
