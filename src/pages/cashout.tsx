@@ -35,10 +35,13 @@ export function CashoutPage() {
     const discount = numberValue(reduction);
     const rate = numberValue(feeRate);
     const netFull = full * (1 - rate);
+    const personal = discount * (1 - rate);
     return {
-      personal: discount * (1 - rate),
+      personal,
       other: netFull - discount,
       repay: netFull,
+      personalRate: full > 0 ? personal / full : null,
+      otherRate: full > 0 ? 1 - rate - discount / full : null,
       rate,
     };
   }, [feeRate, fullAmount, reduction]);
@@ -133,10 +136,56 @@ export function CashoutPage() {
               formula="A × (1 - 费率)"
               value={results.repay}
             />
+            <RateResult
+              label="个人套收益率"
+              formula="B × (1 - 费率) ÷ A"
+              value={results.personalRate}
+            />
+            <RateResult
+              label="找他人套收益率"
+              formula="1 - 费率 - B ÷ A"
+              value={results.otherRate}
+            />
           </dl>
         </section>
       </div>
     </Shell>
+  );
+}
+
+function formatRate(value: number | null) {
+  return value === null
+    ? "—"
+    : `${(value * 100).toFixed(2)}%`;
+}
+
+function RateResult({
+  label,
+  formula,
+  value,
+}: {
+  label: string;
+  formula: string;
+  value: number | null;
+}) {
+  return (
+    <div className="rounded-xl border border-line bg-soft/60 px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <dt className="text-sm font-semibold text-ink dark:text-white">
+          {label}
+        </dt>
+        <dd
+          className={`font-mono text-xl font-bold ${
+            value !== null && value < 0
+              ? "text-red-600 dark:text-red-400"
+              : "text-ink dark:text-white"
+          }`}
+        >
+          {formatRate(value)}
+        </dd>
+      </div>
+      <p className="mt-1 font-mono text-xs text-muted">{formula}</p>
+    </div>
   );
 }
 
