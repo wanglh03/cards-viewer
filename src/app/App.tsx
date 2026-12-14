@@ -24,6 +24,9 @@ const LuhnPage = lazy(() =>
 const InterestPage = lazy(() =>
   import("../pages/interest").then((module) => ({ default: module.InterestPage })),
 );
+const CashoutPage = lazy(() =>
+  import("../pages/cashout").then((module) => ({ default: module.CashoutPage })),
+);
 const WithdrawalPage = lazy(() =>
   import("../pages/withdrawal").then((module) => ({
     default: module.WithdrawalPage,
@@ -89,6 +92,7 @@ export function App() {
   else if (path === "/bin") page = <BinPage />;
   else if (path === "/luhn") page = <LuhnPage />;
   else if (path === "/interest") page = <InterestPage />;
+  else if (path === "/cashout") page = <CashoutPage />;
   else if (path === "/withdrawal") page = <WithdrawalPage />;
   else if (path === "/forex" || /^\/forex\/[a-z]{3}$/i.test(path))
     page = <ForexPage path={path} />;
